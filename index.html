@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>To-Do App</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <main class="page">
+    <section class="todo-app" aria-labelledby="app-title">
+      <header class="todo-app__header">
+        <p class="todo-app__eyebrow">Тёмная тема</p>
+        <h1 class="todo-app__title" id="app-title">Список задач</h1>
+        <p class="todo-app__subtitle">
+          Добавляйте дела, отмечайте выполненные и сохраняйте их автоматически.
+        </p>
+      </header>
+
+      <form class="todo-form" data-todo-form>
+        <label class="sr-only" for="todo-input">Новая задача</label>
+        <input
+          id="todo-input"
+          class="todo-form__input"
+          type="text"
+          name="task"
+          placeholder="Например, подготовить отчёт"
+          maxlength="120"
+          autocomplete="off"
+          data-todo-input
+          required
+        >
+        <button class="button button--primary" type="submit">Добавить</button>
+      </form>
+
+      <p class="todo-app__status" data-tasks-counter>Осталось задач: 0</p>
+
+      <ul class="todo-list" data-todo-list aria-live="polite"></ul>
+      <p class="todo-list__empty" data-empty-state hidden>
+        Список пуст. Добавьте первую задачу.
+      </p>
+    </section>
+  </main>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
