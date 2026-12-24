@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://www.o-tec-online.de/sitemap.xml

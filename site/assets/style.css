@@ -1,0 +1,158 @@
+@font-face {
+  font-family: Archivo;
+  src: url(archivo.woff2) format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+
+:root {
+  --rot: #ae0000;
+  --rot-dunkel: #870000;
+  --graphit: #35363a;
+  --rahmen: #4f5054;
+  --text: #2b2c2f;
+  --leise: #5b5c61;
+  --blech: #eceded;
+  --linie: #cfd0d2;
+  --rand: clamp(1.25rem, 5vw, 4rem);
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  color: var(--text);
+  background: #fff;
+  font: 400 1.0625rem/1.6 Archivo, Arial, sans-serif;
+}
+img { display: block; max-width: 100%; height: auto; }
+a { color: var(--rot); text-underline-offset: .2em; }
+a:hover { color: var(--rot-dunkel); }
+:focus-visible { outline: 3px solid var(--rot); outline-offset: 3px; }
+h1, h2, h3 { margin: 0; color: var(--graphit); line-height: 1.12; text-wrap: balance; }
+h1, h2 { font-stretch: 118%; font-weight: 700; letter-spacing: -.015em; }
+p { margin: 0; text-wrap: pretty; }
+address { font-style: normal; }
+[id] { scroll-margin-top: 1.5rem; }
+
+.breite { max-width: 74rem; margin-inline: auto; padding-inline: var(--rand); }
+.sprung { position: absolute; left: -999rem; }
+.sprung:focus { left: 1rem; top: 1rem; z-index: 5; padding: .75rem 1rem; background: #fff; }
+
+/* Kopf */
+.kopf { border-bottom: 1px solid var(--linie); }
+.kopf .breite { display: flex; align-items: center; gap: 1rem 2.25rem; padding-block: 1.25rem; }
+.marke { display: flex; align-items: center; gap: 1rem; margin-right: auto; color: var(--graphit); text-decoration: none; line-height: 1.35; }
+.marke img { width: 3.4rem; }
+.marke strong { display: block; font-stretch: 112%; }
+.marke span span { color: var(--leise); font-size: .95rem; }
+.kopf nav { display: flex; gap: 1.75rem; }
+.kopf nav a { padding-block: .6rem; white-space: nowrap; color: var(--text); text-decoration: none; }
+.kopf nav a:hover { color: var(--rot); text-decoration: underline; }
+
+.knopf {
+  display: inline-block;
+  padding: .8rem 1.4rem;
+  background: var(--rot);
+  color: #fff;
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.knopf:hover { background: var(--rot-dunkel); color: #fff; }
+
+/* Einstieg */
+.einstieg { background: var(--blech); }
+.einstieg .breite {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+  gap: clamp(2.5rem, 6vw, 5.5rem);
+  align-items: center;
+  padding-block: clamp(3rem, 7vw, 6rem);
+}
+.einstieg h1 { font-size: clamp(1.9rem, 3.9vw, 3.05rem); hyphens: manual; }
+.einstieg p.vorspann { margin-top: 1.4rem; max-width: 32rem; font-size: 1.2rem; line-height: 1.55; }
+.wege { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.75rem; margin-top: 2rem; }
+
+/* Versetzte Quadrate aus dem Logo */
+.laden { position: relative; margin: 0 1.4rem 1.4rem; }
+.laden::before { content: ""; position: absolute; inset: 1.4rem 1.4rem -1.4rem -1.4rem; background: var(--rot); }
+.laden img { position: relative; width: 100%; }
+.laden::after { content: ""; position: absolute; inset: -1.4rem -1.4rem 1.4rem 1.4rem; border: .7rem solid var(--rahmen); pointer-events: none; }
+
+/* Leistungen */
+.leistungen { padding-block: clamp(3.5rem, 8vw, 6.5rem); }
+.leistungen h2, .kontakt h2 { font-size: clamp(1.7rem, 3vw, 2.4rem); }
+.leistungen dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 clamp(2rem, 6vw, 5.5rem);
+  margin: 2.25rem 0 0;
+}
+.leistungen dl > div { padding-block: 1.75rem 2.25rem; border-top: 2px solid var(--rahmen); }
+.leistungen dt { color: var(--rot); font-size: 1.3rem; font-weight: 700; line-height: 1.25; }
+.leistungen dd { margin: .7rem 0 0; max-width: 34rem; }
+
+/* Kontakt */
+.kontakt { background: var(--graphit); color: #f1f1f2; }
+.kontakt .breite {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 2.75rem clamp(2rem, 5vw, 4.5rem);
+  padding-block: clamp(3.5rem, 7vw, 5.5rem);
+}
+.kontakt h2, .kontakt h3 { color: #fff; }
+.kontakt h3 { margin-bottom: .8rem; font-size: 1.15rem; }
+.kontakt a { color: #fff; }
+.kontakt :focus-visible { outline-color: #fff; }
+.kontakt .gross { display: inline-block; margin-top: 1.2rem; font-size: clamp(1.7rem, 3vw, 2.2rem); font-weight: 700; text-decoration: none; white-space: nowrap; }
+.kontakt .gross:hover { text-decoration: underline; }
+.kontakt p + p, .kontakt address + p { margin-top: .8rem; }
+.zeiten { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.zeiten th { padding: 0 1.4rem .6rem 0; font-weight: 400; text-align: left; vertical-align: top; white-space: nowrap; }
+.zeiten td { padding: 0 0 .6rem; }
+
+/* Fuß */
+.fuss { font-size: .95rem; color: var(--leise); }
+.fuss .breite { display: flex; align-items: baseline; flex-wrap: wrap; gap: .5rem 1.75rem; padding-block: 1.75rem; }
+.fuss p { margin-right: auto; }
+.fuss a { color: var(--text); padding-block: .25rem; }
+
+/* Textseiten */
+.text { max-width: 74rem; padding-block: clamp(2.5rem, 6vw, 4.5rem) 5rem; }
+.text > * { max-width: 42rem; }
+.text h1 { font-size: clamp(1.75rem, 4vw, 2.7rem); hyphens: auto; }
+.text h2 { margin-top: 2.5rem; font-size: 1.3rem; font-stretch: 106%; }
+.text p, .text address, .text ul { margin: .75rem 0 0; }
+.text .knopf { margin-top: 1.75rem; }
+mark { padding: .1em .35em; background: #ffe48a; }
+
+.leiste { display: none; }
+
+@media (max-width: 58rem) {
+  .kontakt .breite { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kontakt .breite > :first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 60rem) {
+  body { padding-bottom: 4rem; }
+  .kopf .knopf { display: none; }
+  .kopf .breite { flex-wrap: wrap; padding-block: 1rem .5rem; }
+  .marke { width: 100%; }
+  .einstieg .breite, .leistungen dl { grid-template-columns: minmax(0, 1fr); }
+  .einstieg .breite { padding-block: 2.5rem 3.5rem; }
+  .leistungen dl > div { padding-block: 1.25rem 1.75rem; }
+  .laden { max-width: 38rem; margin: 1rem .9rem .9rem; }
+  .einstieg h1 { font-size: clamp(1.9rem, 8vw, 3.05rem); }
+  .laden::before { inset: .9rem .9rem -.9rem -.9rem; }
+  .laden::after { inset: -.9rem -.9rem .9rem .9rem; border-width: .5rem; }
+  .leiste { position: fixed; inset: auto 0 0; z-index: 3; display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid #fff; }
+  .leiste a { padding: 1rem .5rem; padding-bottom: max(1rem, env(safe-area-inset-bottom)); text-align: center; font-weight: 650; text-decoration: none; color: #fff; background: var(--rot); }
+  .leiste a + a { background: var(--rahmen); }
+  .leiste a:focus-visible { outline-color: #fff; outline-offset: -6px; }
+}
+@media (max-width: 34rem) {
+  .kontakt .breite { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@media print { .leiste, .kopf nav, .knopf { display: none; } }
