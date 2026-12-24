@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><title>Рамка с черепом</title>
+<meta name="claude:search" content="Interactive 3D viewer for a fantasy game UI frame: a glowing green panel in a cracked purple stone border with claws, moss, a green gem and a horned skull with glowing eyes. Drag to rotate, pinch or scroll to zoom, switch views and show the wireframe. Dark violet stage. Labels are in Russian.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box;min-width:0}
+body{margin:0;height:100dvh;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#3b2c47,#17101d 75%);color:#efe6f2;font:16px/1.4 "Alegreya Sans",system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;outline-offset:-4px}
+header{position:fixed;inset:0 0 auto;padding:14px 16px 34px;pointer-events:none;background:linear-gradient(#17101df0 45%,#17101d00)}
+h1{margin:0;font:800 32px/1.05 "Alegreya Sans SC","Alegreya Sans",system-ui,sans-serif}
+p{margin:4px 0 0;color:#c9b8d0}
+nav{position:fixed;left:0;right:0;bottom:18px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:0 12px}
+button{min-height:44px;padding:0 16px;border:1px solid #6f5a7c;border-radius:6px;background:#2a1f33;color:inherit;font:inherit;font-weight:700;cursor:pointer}
+button[aria-pressed=true]{background:#8fdc1c;border-color:#8fdc1c;color:#16210a}
+button:focus-visible{outline:3px solid #c8ff5a;outline-offset:2px}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans+SC:wght@800&family=Alegreya+Sans:wght@400;700&display=swap">
+</head><body>
+<canvas id="c" aria-label="3D-модель рамки с черепом"></canvas>
+<header><h1>Рамка с черепом</h1><p id="msg" role="status">Загружаю модель…</p></header>
+<nav><button id="front">Спереди</button><button id="side">Сбоку</button><button id="skull">Череп</button><button id="spin" aria-pressed="false">Вращение</button><button id="wire" aria-pressed="false">Сетка</button></nav>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+const $=i=>document.getElementById(i),msg=$('msg');
+try{
+  // blob: fetches are blocked by the page policy, so let the loader use <img> for textures
+  self.createImageBitmap=undefined;
+  const T=await import('three'),{OrbitControls}=await import('three/addons/controls/OrbitControls.js'),{GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
+  const r=new T.WebGLRenderer({canvas:$('c'),antialias:true,alpha:true});r.setPixelRatio(Math.min(devicePixelRatio,2));
+  const s=new T.Scene(),cam=new T.PerspectiveCamera(30,1,.05,60),o=new OrbitControls(cam,r.domElement);
+  o.enableDamping=true;o.minDistance=1;o.maxDistance=25;o.autoRotateSpeed=2;
+  s.add(new T.HemisphereLight(0xe6dcff,0x6a4a3a,1.5));
+  for(const[c,i,x,y,z]of[[0xfff2ea,2.6,-2,3.5,4],[0xccc6ff,.8,4,1,4],[0xffa35a,.9,0,-4,3],[0xb9a4ff,.4,0,2,-4]]){const l=new T.DirectionalLight(c,i);l.position.set(x,y,z);s.add(l)}
+  const fit=()=>Math.max(4.6/cam.aspect,1.9)/2/Math.tan(cam.fov*Math.PI/360);
+  let dirty=true;
+  const view=(x,y,z,k=1,t=[0,0,0])=>{o.target.set(...t);cam.position.set(x,y,z).normalize().multiplyScalar(fit()*k).add(o.target);o.update();dirty=true};
+  const size=()=>{const w=innerWidth,h=innerHeight;r.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();dirty=true};
+  size();view(.35,.18,1);let touched=false;o.addEventListener('start',()=>touched=true);o.addEventListener('change',()=>dirty=true);
+  addEventListener('resize',()=>{size();if(!touched)view(.35,.18,1)});
+  $('front').onclick=()=>view(0,0,1);$('side').onclick=()=>view(1,.35,.75);$('skull').onclick=()=>view(.3,.12,1,Math.min(.5,2.7/fit()),[0,-.44,.1]);
+  $('spin').onclick=e=>{o.autoRotate=!o.autoRotate;e.target.setAttribute('aria-pressed',o.autoRotate)};
+  const mats=new Set();let wire=false;
+  $('wire').onclick=e=>{wire=!wire;mats.forEach(m=>m.wireframe=wire);e.target.setAttribute('aria-pressed',wire);dirty=true};
+  new GLTFLoader().load('skull_frame.glb',g=>{s.add(g.scene);g.scene.traverse(m=>{if(m.isMesh)mats.add(m.material)});
+    const n=r.capabilities.getMaxAnisotropy();mats.forEach(m=>{if(m.map)m.map.anisotropy=n});msg.textContent='Крути пальцем, приближай щипком';dirty=true;document.body.dataset.ready=1},
+    e=>{if(e.total)msg.textContent=`Загружаю модель… ${Math.round(e.loaded/e.total*100)}%`},
+    ()=>msg.textContent='Не получилось загрузить модель. Обнови страницу.');
+  r.setAnimationLoop(()=>{o.update();if(dirty||o.autoRotate){dirty=false;r.render(s,cam)}});
+}catch(e){console.error(e);msg.textContent='3D не запустилось в этом браузере.'}
+</script></body></html>
