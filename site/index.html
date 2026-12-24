@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Computerservice in Eberswalde | O-Tec Informationstechnologie</title>
 <meta name="description" content="PC- und Notebook-Reparatur, Netzwerke, Backup, Datenrettung und Firmenbetreuung in Eberswalde. Eisenbahnstraße 89, Telefon 03334 288 488.">
-<meta name="theme-color" content="#ae0000">
+<meta name="theme-color" content="#e6e7e9">
 <link rel="icon" href="favicon.ico" sizes="32x32">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="assets/archivo.woff2" as="font" type="font/woff2" crossorigin>
@@ -19,7 +19,7 @@
 <meta property="og:image" content="https://www.o-tec-online.de/assets/laden.jpg">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "ComputerStore", "name": "O-Tec Informationstechnologie", "url": "https://www.o-tec-online.de/", "image": "https://www.o-tec-online.de/assets/laden.jpg", "telephone": "+493334288488", "email": "info@o-tec-online.de", "address": {"@type": "PostalAddress", "streetAddress": "Eisenbahnstraße 89 (auf dem Hof)", "postalCode": "16225", "addressLocality": "Eberswalde", "addressCountry": "DE"}, "openingHours": ["Mo-Fr 09:00-12:00", "Mo-Fr 13:00-18:00"]}</script>
 </head>
-<body>
+<body class="start">
 <a class="sprung" href="#inhalt">Zum Inhalt springen</a>
 <header class="kopf">
   <div class="breite">
@@ -29,54 +29,77 @@
     </a>
     <nav aria-label="Hauptmenü">
       <a href="./#leistungen">Leistungen</a>
-      <a href="./#kontakt">Kontakt und Anfahrt</a>
+      <a href="./#kontakt">Kontakt</a>
     </nav>
     <a class="knopf" href="tel:+493334288488">03334 288 488</a>
   </div>
 </header>
 <main id="inhalt">
-<section class="einstieg">
-  <div class="breite">
-    <div>
+<section class="rechner">
+  <div class="buehne">
+    <div class="schichten" role="img" aria-label="Ein geöffneter Computer: Rahmen, Lüfter, Mainboard, Festplatten und Netzwerk liegen in Schichten übereinander">
+      <img class="base" src="assets/schicht-netzwerk.webp" width="1400" height="1008" alt="">
+      <img class="drives" src="assets/schicht-festplatten.webp" width="1400" height="1008" alt="">
+      <img class="board" src="assets/schicht-mainboard.webp" width="1400" height="1008" alt="">
+      <img class="fan" src="assets/schicht-luefter.webp" width="1400" height="1008" alt="">
+      <img class="lid" src="assets/schicht-rahmen.webp" width="1400" height="1008" alt="">
+    </div>
+  </div>
+  <div class="schritte">
+    <div class="schritt">
       <h1>Computerservice in Eberswalde</h1>
-      <p class="vorspann">Ihr Computer läuft nicht mehr so, wie er soll? Das Netzwerk funktioniert nicht? Sprechen Sie uns an, wir finden eine Lösung.</p>
+      <p>Ihr Computer läuft nicht mehr so, wie er soll? Das Netzwerk funktioniert nicht? Sprechen Sie uns an, wir finden eine Lösung.</p>
       <div class="wege">
         <a class="knopf" href="tel:+493334288488">03334 288 488 anrufen</a>
         <a href="#kontakt">Öffnungszeiten und Anfahrt</a>
       </div>
     </div>
-    <div class="laden"><img src="assets/laden.jpg" width="700" height="465" alt="Das Ladengeschäft von O-Tec mit zwei Schaufenstern auf dem Hof der Eisenbahnstraße 89"></div>
+    <div class="schritt" id="leistungen">
+      <h2>Service und Reparatur</h2>
+      <p>Computer oder Notebook streikt? Wir suchen den Fehler und reparieren das Gerät. Rufen Sie kurz an, bevor Sie es vorbeibringen.</p>
+    </div>
+    <div class="schritt">
+      <h2>Wunsch-PC und Aufrüstung</h2>
+      <p>Wir stellen Ihren Wunsch-PC zusammen. Manchmal ist es günstiger, den vorhandenen Rechner zu modernisieren. Auch das übernehmen wir.</p>
+    </div>
+    <div class="schritt">
+      <h2>Backup und Datenrettung</h2>
+      <p>Wir helfen Ihnen, Ihre Daten mit Backup und Virenschutz zu sichern. Ist doch etwas verloren gegangen, kümmern wir uns um die Datenrettung.</p>
+    </div>
+    <div class="schritt">
+      <h2>Netzwerke</h2>
+      <p>Wir richten Ihr Netzwerk ein und bringen es wieder zum Laufen, wenn nichts mehr geht.</p>
+    </div>
   </div>
 </section>
-<section class="leistungen breite" id="leistungen">
-  <h2>Das machen wir für Sie</h2>
-  <dl>
-    <div><dt>Service und Reparatur</dt><dd>Wir reparieren Computer und Notebooks und bringen Netzwerke wieder zum Laufen. Zum Vorbeibringen genügt ein Anruf.</dd></div>
-    <div><dt>Firmenbetreuung</dt><dd>Ob Arztpraxis, Anwaltskanzlei oder Autohaus: Jeder Betrieb stellt andere Anforderungen an seine Rechentechnik. Wir beraten Sie individuell und stellen ein passendes Angebot zusammen.</dd></div>
-    <div><dt>Virenschutz, Backup und Datenrettung</dt><dd>Wir helfen Ihnen, Ihre Daten zu schützen und zu sichern. Und wenn doch etwas verloren gegangen ist, kümmern wir uns um die Datenrettung.</dd></div>
-    <div><dt>Wunsch-PC und Aufrüstung</dt><dd>Wir stellen Ihren Wunsch-PC zusammen. Manchmal ist es günstiger, den vorhandenen Rechner zu modernisieren. Auch das übernehmen wir.</dd></div>
-  </dl>
+<section class="firmen">
+  <img src="assets/firmen.webp" width="2000" height="1120" alt="" loading="lazy">
+  <div class="breite">
+    <h2>Technik für Praxis, Kanzlei und Autohaus</h2>
+    <p>Jeder Betrieb stellt andere Anforderungen an seine Rechentechnik. Wir beraten Sie individuell und stellen ein passendes Angebot zusammen.</p>
+  </div>
 </section>
 <section class="kontakt" id="kontakt">
   <div class="breite">
-    <div>
-      <h2>Rufen Sie an oder kommen Sie vorbei</h2>
-      <a class="gross" href="tel:+493334288488">03334 288 488</a>
-      <p>Mobil: <a href="tel:+491749361994">0174 936 19 94</a></p>
-      <p>E-Mail: <a href="mailto:info@o-tec-online.de">info@o-tec-online.de</a></p>
-    </div>
-    <div>
-      <h3>Öffnungszeiten</h3>
-      <table class="zeiten">
-        <tr><th scope="row">Mo. bis Fr.</th><td>9–12 Uhr<br>13–18 Uhr</td></tr>
-        <tr><th scope="row">Samstag</th><td>nach Vereinbarung</td></tr>
-      </table>
-    </div>
-    <div>
-      <h3>So finden Sie uns</h3>
-      <address>Eisenbahnstraße 89 (auf dem Hof)<br>16225 Eberswalde</address>
-      <p>Im Stadtzentrum am Karl-Marx-Platz.</p>
-      <p><a href="https://www.google.com/maps/dir/?api=1&amp;destination=Eisenbahnstra%C3%9Fe+89%2C+16225+Eberswalde" rel="noopener noreferrer">Route in Google Maps öffnen</a></p>
+    <h2>Rufen Sie an oder kommen Sie vorbei</h2>
+    <a class="gross" href="tel:+493334288488">03334 288 488</a>
+    <div class="vor-ort">
+      <img src="assets/laden.jpg" width="700" height="465" loading="lazy" alt="Das Ladengeschäft von O-Tec mit zwei Schaufenstern auf dem Hof der Eisenbahnstraße 89">
+      <div>
+        <h3>Öffnungszeiten</h3>
+        <table class="zeiten">
+          <tr><th scope="row">Mo. bis Fr.</th><td>9–12 Uhr<br>13–18 Uhr</td></tr>
+          <tr><th scope="row">Samstag</th><td>nach Vereinbarung</td></tr>
+        </table>
+        <p>Mobil: <a href="tel:+491749361994">0174 936 19 94</a></p>
+        <p><a href="mailto:info@o-tec-online.de">info@o-tec-online.de</a></p>
+      </div>
+      <div>
+        <h3>So finden Sie uns</h3>
+        <address>Eisenbahnstraße 89 (auf dem Hof)<br>16225 Eberswalde</address>
+        <p>Im Stadtzentrum am Karl-Marx-Platz.</p>
+        <p><a href="https://www.google.com/maps/dir/?api=1&amp;destination=Eisenbahnstra%C3%9Fe+89%2C+16225+Eberswalde" rel="noopener noreferrer">Route in Google Maps öffnen</a></p>
+      </div>
     </div>
   </div>
 </section>
