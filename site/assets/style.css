@@ -11,6 +11,8 @@
 
 
 
+
+
 :root {
   --rot: #ae0000;
   --rot-dunkel: #860000;
@@ -52,6 +54,18 @@ address { font-style: normal; }
 .knopf:hover { background: var(--rot-dunkel); color: #fff; }
 .kopf .knopf { padding: .75rem 1.25rem; background: var(--graphit); }
 .kopf .knopf:hover { background: var(--rot); }
+
+/* Menue auf kleinen Bildschirmen, ohne JavaScript (Popover) */
+.menue-knopf, .menue button { display: none; padding: .7rem 1.1rem; border: 0; background: var(--graphit); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.menue { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 1rem var(--rand) 2rem; border: 0; background: var(--nacht); overflow: auto; }
+.menue:popover-open { display: flex; flex-direction: column; align-items: flex-start; }
+.menue button { display: block; margin: 0 0 auto auto; background: var(--rot); }
+.menue a { position: relative; padding: .55rem 0 .55rem 2.6rem; color: #fff; font-size: clamp(1.7rem, 8.4vw, 2.6rem); font-stretch: 116%; font-weight: 650; letter-spacing: -.02em; line-height: 1.2; text-decoration: none; }
+/* Vier rote Punkte wie im bisherigen Menue */
+.menue a::before { content: ""; position: absolute; left: 0; top: 50%; width: .4rem; height: .4rem; margin-top: -.7rem; background: #d31212; box-shadow: .8rem 0 #d31212, 0 .8rem #d31212, .8rem .8rem #d31212; }
+.menue a:last-child { margin-bottom: auto; }
+.menue :focus-visible { outline-color: #fff; }
+@supports not selector(:popover-open) { .menue, .menue-knopf { display: none !important; } }
 
 /* Offen fuer Technik: der Rechner, der sich beim Scrollen oeffnet */
 .rechner { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); max-width: 92rem; margin-inline: auto; padding-left: var(--rand); }
@@ -174,12 +188,27 @@ address { font-style: normal; }
 .text h2 { margin-top: 2.75rem; font-size: 1.35rem; letter-spacing: -.01em; }
 .text p, .text address { margin-top: .75rem; }
 .text .knopf { margin-top: 1.75rem; }
+.anfahrt { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 3.5rem clamp(2rem, 6vw, 6rem); padding-block: clamp(2rem, 5vw, 4.5rem) 5rem; }
+.anfahrt h1, .links h1 { font-size: clamp(2rem, 5vw, 4.6rem); }
+.anfahrt h1 + p { margin-top: 1.5rem; max-width: 30rem; font-size: 1.2rem; line-height: 1.55; }
+.anfahrt img { width: 100%; }
+.anfahrt h2 { margin-bottom: 1rem; font-size: 1.3rem; letter-spacing: -.01em; }
+.hinweis { margin-top: 1rem; color: var(--leise); font-size: .95rem; }
+.links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3.5rem clamp(2rem, 6vw, 6rem); padding-block: clamp(2rem, 5vw, 4.5rem) 5rem; }
+.links h1 { grid-column: 1 / -1; max-width: 14em; }
+.links h2 { font-size: 1.5rem; }
+.links ul { margin: 1.25rem 0 0; padding: 0; list-style: none; border-top: 1px solid #b9babe; }
+.links li { border-bottom: 1px solid #b9babe; }
+.links li a { display: block; padding: 1rem 0; color: var(--graphit); font-size: 1.15rem; text-decoration: none; }
+.links li a:hover { color: var(--rot); text-decoration: underline; }
 mark { padding: .1em .35em; background: #ffe48a; }
 .leiste { display: none; }
 
 @media (max-width: 56rem) {
   body { padding-bottom: 3.6rem; }
-  .kopf .knopf, .kopf nav a:first-child { display: none; }
+  .kopf .knopf, .kopf nav { display: none; }
+  .menue-knopf { display: block; }
+  .anfahrt, .links { grid-template-columns: minmax(0, 1fr); gap: 2.5rem; }
   .kopf .breite { gap: 1rem; padding-block: 1rem; }
   .marke { gap: .75rem; }
   .marke img { width: 2.6rem; }
@@ -211,7 +240,7 @@ mark { padding: .1em .35em; background: #ffe48a; }
     }
   }
 }
-@media (max-width: 24rem) { .schritt h1 { font-size: 9.2vw; } .schritt h2, .firmen h2 { font-size: 9vw; } .kopf nav { display: none; } }
+@media (max-width: 24rem) { .kopf .breite { gap: .6rem; } .marke { gap: .6rem; } .marke img { width: 2.2rem; } .marke strong { font-size: 3.5vw; } .menue-knopf { padding: .6rem .8rem; } .schritt h1 { font-size: 9.2vw; } .schritt h2, .firmen h2 { font-size: 9vw; } }
 @media (max-width: 34rem) { .vor-ort { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 @media print { .leiste, .kopf nav, .knopf { display: none; } }

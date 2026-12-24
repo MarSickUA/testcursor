@@ -18,9 +18,8 @@ RewriteCond %{HTTP_HOST} ^o-tec-online\.de$ [NC]
 RewriteRule ^ https://www.o-tec-online.de%{REQUEST_URI} [R=301,L]
 
 # Alte Adressen
-RewriteRule ^anfahrt\.php$ https://www.o-tec-online.de/#kontakt [R=301,NE,L]
-RewriteRule ^(impressum|datenschutz)\.php$ https://www.o-tec-online.de/$1.html [R=301,L]
-RewriteRule ^(index|links)\.php$ https://www.o-tec-online.de/ [R=301,L]
+RewriteRule ^(anfahrt|links|impressum|datenschutz)\.php$ https://www.o-tec-online.de/$1.html [R=301,L]
+RewriteRule ^index\.php$ https://www.o-tec-online.de/ [R=301,L]
 </IfModule>
 
 <IfModule mod_headers.c>
