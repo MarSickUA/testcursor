@@ -6,6 +6,7 @@
 //   dr сопротивление воздуха, g тяжесть, gy высота земли (мягкое касание), tb болтанка, lit 0..1 зависит от освещения, fi/fo доли жизни на появление и начало угасания, er растворение, so мягкость края, cool 1 остывает от A к B, de родиться позже на столько секунд, ha/hb яркость A и B
 import { THREE, G, U, FOG, rand } from './core.js';
 import { env } from './sky.js';
+import { Z } from './zone.js';
 import { atlas, CELL } from './vfx-atlas.js';
 
 export { CELL };
@@ -56,7 +57,7 @@ export function put(L, cell, x, y, z, vx, vy, vz, life, s0, s1, A, B, o) { const
 export function live(L, cell, x, y, z, s, A, B, al, o) { if (L.l >= L.nl) return; const k = L.l++; L.write(k, cell, x, y, z, 0, 0, 0, 0, s, s, A, B, o); L.a[k * N + 23] = al; }
 const amb = uni.uAmb.value;
 // Раз в кадр после всех эффектов
-export function updateSprites(dt) { T += dt; uni.uT.value = T; const l = env.light, n = env.night; amb.copy(env.skyLight).multiplyScalar(.34 + l * .3).lerp(env.sunColor, .28 * l); amb.multiplyScalar(1.05 - n * .28); SOFT.flush(); GLOW.flush(); }
+export function updateSprites(dt) { T += dt; uni.uT.value = T; const l = env.light, n = env.night; amb.copy(env.skyLight).multiplyScalar(.34 + l * .3).lerp(env.sunColor, .28 * l); amb.multiplyScalar(Z.outdoor ? 1.05 - n * .28 : 2); SOFT.flush(); GLOW.flush(); }
 export function clearSprites() { SOFT.clear(); GLOW.clear(); T = 0; }
 export const clock = () => T, few = n => Math.ceil(G.low ? n * .5 : n); // на слабом телефоне частиц вдвое меньше
 export const any = c => c + (Math.random() * 4 | 0); // случайный из четырёх видов: пламя, дым, руна

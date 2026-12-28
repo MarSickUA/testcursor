@@ -1,4 +1,5 @@
 // Пост-обработка: сцена → HDR-текстура со сглаживанием → свечение → лучи солнца → резкость, цвет и виньетка
+// compile() собирает шейдеры заранее: звать при загрузке локации вместо renderer.compile
 // Свечение: порог с мягким коленом и пределом (cap), поэтому костёр ночью светится, а не выжигает кадр; на уже ярких местах оно слабеет
 import { THREE, G, U, TONE, clamp } from './core.js';
 import { env } from './sky.js';
@@ -34,8 +35,14 @@ export function sizePost(W, H) {
 }
 const pass = (m, to) => { quad.material = m; R.setRenderTarget(to); R.render(sc, cam); };
 const _s = new THREE.Vector3(), _d = new THREE.Vector3();
+const live = () => ok && !G.low && !G.noPost; // рисуем через текстуру; иначе сразу на холст
+// Собрать шейдеры сцены заранее и под тот вывод, которым рисует render(): для холста и для текстуры они разные. Ждёт видеокарту, экран загрузки при этом живой
+export async function compile() {
+  if (live()) { R.getDrawingBufferSize(_s); sizePost(_s.x, _s.y); for (const m of Object.values(M)) { quad.material = m; R.setRenderTarget(m === M.out ? null : mips[0]); R.compile(sc, cam); } R.setRenderTarget(rt); }
+  R.compile(G.scene, G.camera); R.setRenderTarget(null); for (let i = 0; i < 500 && R.info.programs.some(q => !q.isReady()); i++) await new Promise(r => setTimeout(r, 12));
+}
 export function render() {
-  if (WARM.n > 0) WARM.n--; const on = ok && !G.low && !G.noPost; if (!on) { R.setRenderTarget(null); R.render(G.scene, G.camera); return; }
+  if (WARM.n > 0) WARM.n--; if (!live()) { R.setRenderTarget(null); R.render(G.scene, G.camera); return; }
   R.getDrawingBufferSize(_s); sizePost(_s.x, _s.y); R.setRenderTarget(rt); R.render(G.scene, G.camera); const ac = R.autoClear, sh = R.shadowMap.autoUpdate, info = R.info.autoReset; R.info.autoReset = false; R.shadowMap.autoUpdate = false; R.autoClear = false;
   M.bright.uniforms.t.value = rt.texture; M.bright.uniforms.px.value.set(1 / w, 1 / h); M.bright.uniforms.thr.value = look.thr; M.bright.uniforms.cap.value = look.cap; pass(M.bright, mips[0]);
   for (let i = 1; i < mips.length; i++) { M.down.uniforms.t.value = mips[i - 1].texture; M.down.uniforms.px.value.set(1 / mips[i - 1].width, 1 / mips[i - 1].height); pass(M.down, mips[i]); }

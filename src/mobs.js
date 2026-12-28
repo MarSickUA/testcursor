@@ -66,7 +66,7 @@ export const mid = m => m.y + m.alt + m.D.h * (m.elite ? .6 : .5);
 // Урон врагу. el: стихия, kb: сила отбрасывания, quiet: без звука и замедления (поджог)
 export function hitMob(m, dmg, dx = 0, dz = 0, crit = false, { el, kb = 1, quiet } = {}) {
   if (m.hp <= 0 || m.st === 'rise' && m.t < .35 || m.immune) return 0; const D = m.D; let mul = (el && D.weak?.[el]) || 1; if (el && D.res?.[el]) mul *= D.res[el]; if (el === 'light' && D.und) mul *= 2; dmg *= mul;
-  if (D.guard && !quiet && m.st !== 'wind' && m.st !== 'stun' && !el && Math.random() < D.guard && Math.abs(angDiff(m.rot, Math.atan2(-dx, -dz))) < 1.1) { m.R.shot('Melee_Block_Hit', { speed: 1.4 }); text(m.x, mid(m) + .8, m.z, 'Блок', 'block'); sfx.mine(); spark(m.x - dx * .5, mid(m), m.z - dz * .5, '#ffe9b0', { n: 8, v: 3, s: .16, l: .3 }); m.kx += dx * 3; m.kz += dz * 3; wake(m); return 0; }
+  if (D.guard && !quiet && m.st !== 'wind' && m.st !== 'stun' && !el && Math.random() < D.guard && Math.abs(angDiff(m.rot, Math.atan2(-dx, -dz))) < 1.1) { m.R.shot('Melee_Block_Hit', { speed: 1.4 }); text(m.x, mid(m) + .8, m.z, 'Блок', 'block'); sfx.block(m.x, m.z); spark(m.x - dx * .5, mid(m), m.z - dz * .5, '#ffe9b0', { n: 8, v: 3, s: .16, l: .3 }); m.kx += dx * 3; m.kz += dz * 3; wake(m); return 0; }
   m.hp -= dmg; m.shown = 5; wake(m); if (m.R) m.R.hit(quiet ? '#ff9a4a' : '#fff', quiet ? .05 : .1, D.boss ? .26 : .55); else m.flash = .12; const k = (D.boss ? .25 : D.heavy ? .8 : m.elite ? 2.5 : 5.5) * kb; m.kx += dx * k; m.kz += dz * k;
   text(m.x, mid(m) + D.h * .45 + .2, m.z, Math.max(1, Math.round(dmg)), quiet ? 'dot' : (crit ? 'crit' : '') + (el ? ' ' + el : '')); if (!quiet) { burst(m.x, mid(m), m.z, D.fx, crit ? 12 : 7, 4); crit ? sfx.crit() : sfx.hit(); if (!D.boss && !D.heavy && m.st !== 'stun') { if (m.st === 'wind' && Math.random() < (crit ? .9 : .45)) { m.st = 'chase'; m.cd = Math.max(m.cd, .5); } if (m.R && m.st !== 'wind' && m.st !== 'hit') m.R.shot(pick(D.c.hit), { speed: 1.5, fade: .04, upper: !!D.c.hit[0].startsWith('Hit_') && m.R.M.lib === 'anim' }); } }
   if (m.hp <= 0) die(m, dx, dz); return dmg;
@@ -75,7 +75,7 @@ function wake(m) { if (m.mod && !m.told) { m.told = true; text(m.x, mid(m) + 1.4
 function die(m) {
   const D = m.D; m.hp = 0; m.st = 'dead'; m.t = 0; S.stats.kills++; S.stats.k[m.k] = (S.stats.k[m.k] || 0) + 1; D.boss ? sfx.roar() : sfx.die(); buzz(D.boss ? 300 : 20); if (m.R) m.dieT = m.R.shot(pick(D.c.die), { hold: true, fade: .06, speed: D.boss ? .8 : 1.3 }); else m.dieT = .1; m.M && burst(m.x, mid(m), m.z, D.fx, 16, 5, .13);
   for (const [i, a, b] of D.loot || []) { let n = Math.round(rand(a - .49, b + .49) * (m.elite ? 2 : 1)) + (Math.random() < (perk('luck') + bonus('luck')) * .25 ? 1 : 0); while (n > 0) { const q = i === 'coin' ? Math.min(n, 3) : 1; drop(i, q, m.x, m.z); n -= q; } }
-  if (m.mod) { drop('coin', 3, m.x, m.z); m.mod.die?.(m); } S.mp = Math.min(maxMp(), S.mp + 4); G.onKill?.(m); G.addXp(D.xp * (m.elite ? 2.5 : 1)); D.die?.(m); G.onKill?.(m);
+  if (m.mod) { drop('coin', 3, m.x, m.z); m.mod.die?.(m); } S.mp = Math.min(maxMp(), S.mp + 4); G.addXp(D.xp * (m.elite ? 2.5 : 1)); D.die?.(m); G.onKill?.(m);
 }
 
 // ---------- движение

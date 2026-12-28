@@ -21,7 +21,7 @@
 | `src/assets.js` | загрузка наборов `need('town')`, предметы `prop()`, `propMesh()`, детали `part()`, склейка `Batch` |
 | `src/rig.js` | персонажи со скелетом: `needRig()`, класс `Rig` |
 | `src/zone.js` | описание локации, препятствия `Cols`, `heightAt`, `blocked` |
-| `src/zones/*.js` | сами локации: `isle` (места для прогулок в `isle-places.js`), `cave`, `crypt`, `ash` |
+| `src/zones/*.js` | сами локации: `isle` (места для прогулок в `isle-places.js`), `cave` и её жители `cave-mobs`, `crypt` и части `crypt-*` (план, материалы, убранство, подвижное), `ash` и части `ash-*` (карта, лава, огонь, флора, места, враги) |
 | `src/story.js` | заставка новой игры и кадр после победы: `intro()`, `finale()` |
 | `src/pet.js` | волчонок-спутник: `S.pet`, рост, укусы, находки |
 | `src/blood.js` | багровая ночь: каждая пятая, `bloody()`, своя палитра неба `blood`, отметка в `S.flags.blood` |
@@ -30,14 +30,17 @@
 | `src/combat.js` | снаряды `shoot`, стихии, заклинания, удары по площади `area`, `G.blast` |
 | `src/player.js` | герой |
 | `src/fx.js` | осколки `burst`, искры `spark`, цифры `text`, круги-предупреждения `ring`, лут `drop`, тряска `quake` |
-| `src/vfx.js` | вид боя и магии, список вызовов в шапке файла |
+| `src/vfx.js` | вид боя и магии, список вызовов в шапке файла. Слои рядом: `vfx-sprites` (частицы), `vfx-ground` (пятна и круги на земле), `vfx-ribbon` (хвосты, молнии, лучи), `vfx-solid` (лёд, стрелы, пламя), `vfx-paint` рисует атлас в отдельном потоке |
+| `src/post.js` | пост-обработка и `compile()`: собрать шейдеры локации заранее |
 | `src/lamps.js` | точечный свет: `zone.lamps`, `lamp()`, `flash()` |
-| `src/sky.js`, `water.js`, `terrain.js`, `grass.js`, `flora.js`, `nodes.js` | природа |
-| `src/builds.js`, `src/props.js`, `src/camp.js` | постройки игрока, сундуки, лагерь |
-| `src/ui.js`, `index.html`, `style.css` | интерфейс |
-| `src/weather.js`, `src/life.js` | погода и мелкая живность |
+| `src/sky.js`, `water.js`, `terrain.js`, `grass.js`, `flora.js`, `nodes.js` | природа: небо, море, рельеф, трава, геометрия растений, ресурсы |
+| `src/nature-*.js` | `mat` материалы листвы и камня, `tex` картинки, нарисованные кодом, `deco` облик и россыпь цветов, `rocks` камни и руда, `view` что видит камера и чья тень попадёт в кадр |
+| `src/builds.js`, `src/props.js` | постройки игрока, сундуки |
+| `src/camp.js`, `camp-kit.js`, `crowd.js` | лагерь: жители и распорядок дня, поделки, толпа одной сеткой |
+| `src/ui.js`, `index.html`, `style.css` | интерфейс поверх игры, окна, строки. Экраны рядом: `ui-title` (заставка и выбор героя), `ui-sheet` (вещи, крафт, стройка, журнал), `ui-map`, `ui-talk`, `ui-fish`, `ui-hints` (подсказки новичку), `ui-snap` (снимки моделей для иконок), `ui-kit` (общее) |
+| `src/weather.js`, `src/life.js` | погода и мелкая живность. Погоду для проверки задаёт `env.force = 'rain' \| 'fog' \| 'storm' \| 'clear' \| null` |
 | `src/side.js` | побочные задания |
-| `src/audio.js` | звук, целиком синтезируется |
+| `src/audio.js`, `music.js`, `music-synth.js` | звук и музыка, целиком синтезируются, файлов нет |
 | `src/data.js` | предметы, баланс, рецепты, задания, сохранение |
 
 ## Локация

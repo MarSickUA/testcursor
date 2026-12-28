@@ -24,6 +24,7 @@ export function initFx() {
   if (![...document.querySelectorAll('link')].some(l => l.href.includes('fx.css'))) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'fx.css'; document.head.append(l); }
   initSprites(); initGround(); const g = new THREE.IcosahedronGeometry(1, 0), a = g.attributes.position; for (let i = 0; i < a.count; i++) { const x = a.getX(i), y = a.getY(i), z = a.getZ(i), k = .78 + .44 * Math.abs(Math.sin(x * 7.1 + y * 3.7 + z * 5.3)); a.setXYZ(i, x * k, y * k, z * k); } g.computeVertexNormals(); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(a.count * 4).fill(1), 4));
   chunks = new THREE.InstancedMesh(g, mat({ rim: 1.6 }), NC); chunks.frustumCulled = false; for (let i = 0; i < NC; i++) { C.push({ l: 0 }); chunks.setMatrixAt(i, _m.makeScale(0, 0, 0)); chunks.setColorAt(i, col.set('#fff')); } chunks.instanceMatrix.setUsage(THREE.DynamicDrawUsage); G.scene.add(chunks);
+  pile('wood'); pile('crystal'); // по пустой стопке на каждый материал добычи: шейдеры соберутся при загрузке, а не на первом трофее
 }
 const DUST = { al: .5, lit: 1, dr: 2.6, g: -.25, fi: .06, fo: .35, er: .75, so: .5, rv: .5 }, LEAF = { lit: 1, dr: 1.6, g: 2.1, tb: .5, rv: 2.4, fo: .8, so: .4 }, dir0 = { a: 0, k: 0 };
 // Куда отбросило врага, из которого летят осколки

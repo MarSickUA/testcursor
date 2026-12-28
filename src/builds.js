@@ -5,6 +5,7 @@ import { makeBuild } from './models.js';
 import { KIND } from './nodes.js';
 import { BUILD, S, have, pay } from './data.js';
 import { burst, spark, quake, buzz } from './fx.js';
+import { vfx } from './vfx.js';
 import { sfx } from './audio.js';
 
 export const builds = []; let ghost = null, gm;
@@ -53,9 +54,9 @@ export function updateBuilds(dt, time) {
     if (b.pop < 1) { b.pop = Math.min(1, b.pop + dt * 3.5); const q = b.pop; b.o.scale.setScalar(1 + Math.sin(q * Math.PI * 2.2) * .22 * (1 - q)); }
     if (b.sh > 0) { b.sh -= dt; b.o.rotation.z = Math.sin(b.sh * 50) * b.sh * .12; }
     const d = dist2(b.d.x, b.d.z, pl.x, pl.z); if (d > 40) continue; const y = b.o.position.y;
-    if (b.d.k === 'fire') { if (Math.random() < dt * 34) spark(b.d.x, y + .35, b.d.z, Math.random() < .5 ? '#ff7a1f' : '#ffb52e', { up: 1.7, v: .25, s: .62, l: .6 }); if (Math.random() < dt * 5) spark(b.d.x, y + .8, b.d.z, '#ffd27a', { up: 2.4, v: .7, s: .1, l: 1.5 }); }
-    if (b.d.k === 'torch' && Math.random() < dt * 16) spark(b.d.x, y + 1.95, b.d.z, '#ff9a2e', { up: .9, v: .12, s: .34, l: .45, spread: .06 });
-    if (b.d.k === 'furnace') { if (Math.random() < dt * 9) spark(b.d.x + Math.sin(b.d.r) * .95, y + .5, b.d.z + Math.cos(b.d.r) * .95, '#ff7a1f', { up: .6, v: .3, s: .34, l: .5 }); if (Math.random() < dt * 3) spark(b.d.x, y + 2.3, b.d.z, '#4a4450', { up: 1.2, v: .2, s: .9, l: 1.6 }); }
+    if (b.d.k === 'fire') vfx.burn(b.d.x, y + .22, b.d.z, .95, { dt });
+    if (b.d.k === 'torch') vfx.burn(b.d.x, y + 1.88, b.d.z, .34, { dt });
+    if (b.d.k === 'furnace') { vfx.burn(b.d.x + Math.sin(b.d.r) * .95, y + .42, b.d.z + Math.cos(b.d.r) * .95, .36, { dt }); if (Math.random() < dt * 3) vfx.smoke(b.d.x, y + 2.3, b.d.z, { n: 1, s: .75, v: .2, up: 1.2, l: 1.8, color: '#c9c0bd' }); }
     if (b.o.userData.door) { b.open = damp(b.open, d < 2.4 && !pl.dead ? 1 : 0, 9, dt); b.o.userData.door.rotation.y = b.open * 1.7; }
   }
 }

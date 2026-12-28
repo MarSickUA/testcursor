@@ -7,7 +7,7 @@ import { initSky, updateSky, env } from './sky.js';
 import { initWater, setWater, updateWater } from './water.js';
 import { initGrass, setGrass, updateGrass, grassAmount } from './grass.js';
 import { initLamps, updateLamps } from './lamps.js';
-import { initPost, render, look } from './post.js';
+import { initPost, render, compile, look } from './post.js';
 import { renderIcons, iconList } from './models.js';
 import * as D from './data.js';
 import { initFx, updateFx, shakeAmt, quake, spark, clearFx, buzz } from './fx.js';
@@ -25,7 +25,7 @@ import { LH } from './zones/isle.js';
 import './zones/crypt.js';
 import './zones/ash.js';
 import './zones/cave.js';
-import { petArrive, updatePet } from './pet.js';
+import { petArrive, updatePet, petKill } from './pet.js';
 import { intro, finale } from './story.js';
 
 const $ = s => document.querySelector(s), cv = $('#c'), DAY = 460; // секунд в сутках
@@ -76,7 +76,7 @@ function input() {
 }
 
 // ---------- события игры
-G.onKill = onKill; G.onGain = onGain;
+G.onKill = m => { onKill(m); petKill(m); }; G.onGain = onGain;
 G.addXp = n => { D.S.xp += n; G.checkLevel(); };
 G.checkLevel = () => { if (D.S.xp >= D.xpNeed() && !ui.paused && !G.player.dead && !G.busy) { D.S.xp -= D.xpNeed(); D.S.lvl++; sfx.level(); buzz(50); D.S.hp = Math.min(D.maxHp(), D.S.hp + 30); spark(G.player.x, G.player.y + .5, G.player.z, '#c9b8ff', { n: 34, v: 1.6, up: 3.5, s: .35, l: 1.1 }); ui.levelUp(); } };
 G.hurt = (d, x, z, src) => G.player.hurt(d, x, z, src);
@@ -98,7 +98,7 @@ const CAST = { isle: 'slime minion shade wolf* wisp deer', cave: 'cslime spore m
 const keep = () => { for (const q of R.info.programs) if (!q.kept) { q.kept = true; q.usedTimes++; } };
 const warm = async z => {
   const v = z.group.visible, L = []; z.group.visible = true; for (const k of (CAST[z.id] || '').split(' ')) { const id = k.replace('*', ''); if (MOBS[id]) try { const m = spawnMob(id, G.player.x, G.player.z, { elite: k !== id && 'fury' }); if (m) L.push(m); } catch (e) { console.warn('warm', id, e); } }
-  R.compile(G.scene, G.camera); keep(); L.forEach(removeMob); z.group.visible = v;
+  const done = compile(); keep(); L.forEach(removeMob); z.group.visible = v; await done; // compile() из post.js: шейдеры для холста и для пост-обработки разные
 };
 
 // ---------- камера
