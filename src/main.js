@@ -13,7 +13,7 @@ import * as D from './data.js';
 import { initFx, updateFx, shakeAmt, quake, spark, clearFx, buzz } from './fx.js';
 import { vfx } from './vfx.js';
 import { loadBuilds, updateBuilds, buildLamps, nearBuild, startPlace, stopPlace, confirmPlace, placing } from './builds.js';
-import { updateMobs, clearMobs, spawnMob, boss, mobs, MOBS } from './mobs.js';
+import { updateMobs, clearMobs, spawnMob, removeMob, boss, mobs, MOBS } from './mobs.js';
 import { updateShots, clearShots } from './combat.js';
 import { updateChests } from './props.js';
 import { Player, heroTex } from './player.js';
@@ -92,7 +92,14 @@ function show(z) { if (Z && Z !== z) { Z.leave?.(); Z.group.visible = false; } s
 function arrive(z, at) { if (cine) endCine(); clearMobs(); clearShots(); clearFx(); vfx.clear(); show(z); D.S.zone = z.id; z.field?.applyGone(); loadBuilds(); const s = Array.isArray(at) ? at : z.spawns[at] || z.spawns.start, p = G.player; p.place(s[0], s[1], s[2] ?? Math.PI); G.cam.yaw = (s[2] ?? Math.PI) + Math.PI; snapCam(); z.enter?.(at); petArrive(); ui.zone(z); ui.refresh(); }
 // Перейти в локацию: id, точка появления (имя из spawns или [x,z,угол]). quiet: без заставки с названием
 G.travel = async (id, at = 'start', { quiet, then } = {}) => { if (G.busy) return; G.busy = true; G.releaseInput(); const z = zones[id]; await fadeTo(true); if (!z.built) { ui.loading(z.name); try { await buildZone(z, v => ui.loading(z.name, v)); await warm(z); } catch (e) { console.error(e); ui.loading(); G.busy = false; await fadeTo(false); ui.toast('Не загрузилось. Проверь связь и попробуй снова'); return; } ui.loading(); } arrive(z, at); then?.(); G.busy = false; persist(); await fadeTo(false); if (!quiet) ui.title(z.name, z.sub); };
-const warm = async z => { const v = z.group.visible; z.group.visible = true; R.compile(G.scene, G.camera); z.group.visible = v; };
+// Шейдеры готовим под заставкой и держим до конца игры. Иначе телефон собирает их посреди боя, да ещё заново при каждом появлении того же врага, и картинка дёргается.
+// Для этого на миг ставим по одному обычному врагу локации; звёздочка: особый враг, у него своё свечение
+const CAST = { isle: 'slime minion shade wolf* wisp deer', cave: 'cslime spore miner bat', crypt: 'minion skelrogue skelwar skelmage bonegolem minion*', ash: 'magma cinder ashling ashrogue ashwar firebat ashwar*' };
+const keep = () => { for (const q of R.info.programs) if (!q.kept) { q.kept = true; q.usedTimes++; } };
+const warm = async z => {
+  const v = z.group.visible, L = []; z.group.visible = true; for (const k of (CAST[z.id] || '').split(' ')) { const id = k.replace('*', ''); if (MOBS[id]) try { const m = spawnMob(id, G.player.x, G.player.z, { elite: k !== id && 'fury' }); if (m) L.push(m); } catch (e) { console.warn('warm', id, e); } }
+  R.compile(G.scene, G.camera); keep(); L.forEach(removeMob); z.group.visible = v;
+};
 
 // ---------- камера
 const cp = new THREE.Vector3(); let cine = null;
@@ -131,7 +138,7 @@ function step(dt) {
     if ((saveT += dt) > 12) { saveT = 0; persist(); }
   }
   camera(dt); updateWeather(dt, time, Z, S.tod); updateSky(Z.sky, S.tod, sun.x, sun.y, sun.z, G.low ? Math.min(105, Z.far) : Z.far, Z.outdoor); updateWater(); const n = env.night; Object.assign(lampIdle, { x: p.x + Math.sin(p.rot) * .7, y: p.y + 2, z: p.z + Math.cos(p.rot) * .7, p: n * 7 }); updateLamps(dt, time, Z.outdoor || n ? [lampIdle, ...buildLamps(n)] : [lampIdle]); ui.frame(); if (tick % 4 === 0) ui.mini();
-  if (tick % 12 === 0) ambience({ zone: Z.id, sea: Z.outdoor ? clamp(1 - p.y / 7) : 0, wind: Z.outdoor ? clamp(p.y / 14) : 0, night: Z.outdoor ? n : 0, fire: nearBuild('fire', 8) ? 1 : 0, boss: boss()?.k, fight: mobs.some(m => m.aggro > 0 && m.D.dmg && m.hp > 0) });
+  if (tick % 60 === 7) keep(); if (tick % 12 === 0) ambience({ zone: Z.id, sea: Z.outdoor ? clamp(1 - p.y / 7) : 0, wind: Z.outdoor ? clamp(p.y / 14) : 0, night: Z.outdoor ? n : 0, fire: nearBuild('fire', 8) ? 1 : 0, boss: boss()?.k, fight: mobs.some(m => m.aggro > 0 && m.D.dmg && m.hp > 0) });
 }
 G.step = step;
 function persist() { const p = G.player; if (G.title || !p || p.dead || G.busy) return; D.S.pos = [p.x, p.z]; D.S.zone = Z.id; D.save(); }
