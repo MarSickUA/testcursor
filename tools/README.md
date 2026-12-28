@@ -15,6 +15,7 @@ OUT=/tmp/shots node tools/shot.js tools/play/story.js 8099 400 800
 |---|---|
 | `tools/play/story.js` | путь от выбора героя до загрузки сохранения |
 | `tools/play/quests.js` | все главные задания по очереди вместе с боями с боссами. `FROM=12 TO=17` пройдёт только часть |
+| `tools/play/sides.js` | все поручения жителей: взять, выполнить, сдать. `ONLY=fox,letters` возьмёт только эти |
 | `tools/play/fights.js` | враги локации против каждого оружия. `ZONE=isle`, `cave`, `crypt` или `ash`; `BOSS=alpha`, `queen`, `necro`, `guardian` или `wyvern` устроит бой с боссом |
 | `node tools/play/touch.js 8099 390 844` | пальцы: ходьба, камера, кувырок, удар, вкладки рюкзака. Запускается сам, без `shot.js` |
 
