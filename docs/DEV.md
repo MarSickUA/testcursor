@@ -32,6 +32,8 @@
 | `src/sky.js`, `water.js`, `terrain.js`, `grass.js`, `flora.js`, `nodes.js` | природа |
 | `src/builds.js`, `src/props.js`, `src/camp.js` | постройки игрока, сундуки, лагерь |
 | `src/ui.js`, `index.html`, `style.css` | интерфейс |
+| `src/weather.js`, `src/life.js` | погода и мелкая живность |
+| `src/side.js` | побочные задания |
 | `src/audio.js` | звук, целиком синтезируется |
 | `src/data.js` | предметы, баланс, рецепты, задания, сохранение |
 
@@ -62,6 +64,7 @@ defZone({
 - Перейти: `G.travel('ash', 'boat')`. Врагов и снаряды при этом убирает сам движок, поэтому живые враги заново ставятся в `enter()`. Что уже убито навсегда, помнить в `S.flags`.
 - Уличная локация создаёт `this.terrain = new Terrain({size, height, paint, mask})`, `await terrain.build(this.group, progress)`, `this.map = {size, px: T.px, ts: T.ts}` и `this.field = new Field(this)` для ресурсов (`field.add(kind, x, z, размер, поворот)`, в конце `field.build()`). Свои виды ресурсов: дописать в `KIND` и `NODE_GEO` из своего файла.
 - `water`: три цвета моря, `grass: 0` убирает траву, `dust(p)`: цвет пыли из-под ног, `rest(p)`: можно ли присесть.
+- `look: { bloom, thr, vig, sat, rays, tint }`: пост-обработка этой локации.
 - Палитра неба: `defSky('ash', [...])` из `sky.js`.
 - Угол поворота: 0 смотрит в +z, вперёд это `(sin a, cos a)`. Модели и сундуки «лицом» к +z.
 

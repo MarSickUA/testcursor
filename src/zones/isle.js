@@ -14,6 +14,7 @@ import { env } from '../sky.js';
 import { spark, quake, buzz } from '../fx.js';
 import { sfx } from '../audio.js';
 import { CAMP, DOCK, buildCamp, campInteract, updateCamp, enterCamp } from '../camp.js';
+import { initLife, updateLife } from '../life.js';
 import '../bosses/guardian.js';
 
 export const SIZE = 280, HALF = 140, LH = { x: 84, z: -34, h: 9 }, GROVE = { x: -72, z: 30 }, MOUNT = { x: -28, z: -58 }, YARD = { x: -40, z: 4, h: 3.3 };
@@ -55,7 +56,7 @@ export const isle = defZone({
     const { group, colliders } = this; lh = G.lh = makeLighthouse(); lh.position.set(LH.x, T.heightAt(LH.x, LH.z), LH.z); group.add(lh); colliders.add({ x: LH.x, z: LH.z, r: 3.2, h: 16, wall: true });
     const wr = makeWreck(), wz = spawnPt.z + 7; wr.position.set(spawnPt.x - 10, T.heightAt(spawnPt.x - 10, wz) + .3, wz); wr.rotation.set(.12, .8, .16); group.add(wr); colliders.add({ x: spawnPt.x - 10, z: wz, r: 2.4 });
     RUINS.forEach(([x, z], i) => { const o = makeRuin(i), a = i * 1.3; o.position.set(x, T.heightAt(x, z), z); o.rotation.y = a; group.add(o); for (const [px, pz] of o.userData.col) colliders.add({ x: x + px * Math.cos(a) + pz * Math.sin(a), z: z - px * Math.sin(a) + pz * Math.cos(a), r: .5 }); addChest(this, { id: i, x, z, a, loot: LOOT[i], kind: i === 4 || i === 7 ? 'chest-gold' : 'chest' }); });
-    this.yard(); await buildCamp(this); Object.assign(this.places, { light: [LH.x, LH.z], crypt: [YARD.x, YARD.z], camp: [CAMP.x, CAMP.z], boat: DOCK.end, dragon: DOCK.end }); progress(1);
+    this.yard(); await buildCamp(this); Object.assign(this.places, { light: [LH.x, LH.z], crypt: [YARD.x, YARD.z], camp: [CAMP.x, CAMP.z], boat: DOCK.end, dragon: DOCK.end }); initLife(this); progress(1);
   },
   // Деревья, камни, кусты
   scatter() {
@@ -83,7 +84,7 @@ export const isle = defZone({
   },
   enter() { spawnT = 1; enterCamp(); if (S.stage === 3 && !S.won) setTimeout(() => Z === isle && G.summon(), 4000); },
   update(dt, time) {
-    const u = lh.userData, lit = G.title || S.stage >= 3, p = G.player, n = env.night; u.scaf.visible = !G.title && S.stage < 1; u.gear.visible = G.title || S.stage >= 2; u.gear.rotation.y += dt * .8; u.lamp.material.color.set(lit ? '#fff0b8' : '#3a3a4a').multiplyScalar(lit ? 3 : 1); u.lamp.rotation.y += dt; u.beam.visible = lit; u.beam.rotation.y += dt * .45; u.bm.uniforms.uA.value = .1 + n * .4; if (lit && Math.random() < dt * 14) spark(LH.x, lh.position.y + 14.5, LH.z, '#ffdf90', { v: .5, up: .3, s: 2.6, l: .6 }); updateCamp(dt, time); if (G.title) return;
+    const u = lh.userData, lit = G.title || S.stage >= 3, p = G.player, n = env.night; u.scaf.visible = !G.title && S.stage < 1; u.gear.visible = G.title || S.stage >= 2; u.gear.rotation.y += dt * .8; u.lamp.material.color.set(lit ? '#fff0b8' : '#3a3a4a').multiplyScalar(lit ? 3 : 1); u.lamp.rotation.y += dt; u.beam.visible = lit; u.beam.rotation.y += dt * .45; u.bm.uniforms.uA.value = .1 + n * .4; if (lit && Math.random() < dt * 14) spark(LH.x, lh.position.y + 14.5, LH.z, '#ffdf90', { v: .5, up: .3, s: 2.6, l: .6 }); updateCamp(dt, time); updateLife(dt, time, p); if (G.title) return;
     if (dist2(p.x, p.z, LH.x, LH.z) < 22) S.seenLight = true;
     const near = (R, y0, y1) => { const x = p.x + rand(-R, R), z = p.z + rand(-R, R), h = T.heightAt(x, z); return [x, h + rand(y0, y1), z, h]; };
     if (dist2(p.x, p.z, GROVE.x, GROVE.z) < 36 && Math.random() < dt * 14) { const [x, y, z] = near(10, .3, 2); spark(x, y, z, '#b48cff', { v: .3, up: .4, s: .2, l: 2.2 }); } else if (Math.random() < dt * (n > .5 ? 9 : 3)) { const [x, y, z, h] = near(11, .4, 1.8); if (h > 1) spark(x, y, z, n > .5 ? '#d8ff7a' : '#fff3c0', { v: .5, up: .2, s: n > .5 ? .2 : .1, l: 2.6 }); }

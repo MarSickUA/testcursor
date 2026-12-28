@@ -11,6 +11,7 @@ export function initAudio() {
   amb.sea = loop('lowpass', 480, .4); amb.wind = loop('bandpass', 320, .8); amb.fire = loop('highpass', 2600, .3); amb.bug = loop('bandpass', 4600, 26);
   c.resume?.().catch(() => {});
 }
+export const vol = { sfx: 1, music: 1 }; export const setVolume = (k, v) => { vol[k] = v; }; // громкость 0..1 отдельно для эффектов и музыки
 export const setSound = v => { on = v; if (master) master.gain.value = v ? .8 : 0; };
 export const suspend = v => { if (c) (v ? c.suspend() : c.resume()).catch(() => {}); };
 function tone(f, dur, { type = 'sine', to, v = .2, at = 0, a = .005 } = {}) {

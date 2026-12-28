@@ -19,6 +19,8 @@ import { updateChests } from './props.js';
 import { Player } from './player.js';
 import { ui, icons, opt } from './ui.js';
 import { initAudio, sfx, ambience, setSound, suspend } from './audio.js';
+import { initWeather, updateWeather } from './weather.js';
+import { onKill, onGain } from './side.js';
 import { LH } from './zones/isle.js';
 import './zones/crypt.js';
 import './zones/ash.js';
@@ -71,6 +73,7 @@ function input() {
 }
 
 // ---------- события игры
+G.onKill = onKill; G.onGain = onGain;
 G.addXp = n => { D.S.xp += n; G.checkLevel(); };
 G.checkLevel = () => { if (D.S.xp >= D.xpNeed() && !ui.paused && !G.player.dead && !G.busy) { D.S.xp -= D.xpNeed(); D.S.lvl++; sfx.level(); buzz(50); D.S.hp = Math.min(D.maxHp(), D.S.hp + 30); spark(G.player.x, G.player.y + .5, G.player.z, '#c9b8ff', { n: 34, v: 1.6, up: 3.5, s: .35, l: 1.1 }); ui.levelUp(); } };
 G.hurt = (d, x, z, src) => G.player.hurt(d, x, z, src);
@@ -80,7 +83,8 @@ G.fade = async f => { G.busy = true; await fadeTo(true); await f(); G.busy = fal
 G.sleep = () => { if (sleeping || boss()) return; if (mobs.some(m => m.aggro > 0 && m.D.dmg || (m.D.night && dist2(m.x, m.z, G.player.x, G.player.z) < 12))) { ui.toast('Рядом враги, не уснуть'); return; } sleeping = true; G.fade(() => { G.clock += (1 - D.S.tod) * DAY; D.S.tod = .999; D.S.food = Math.max(5, D.S.food - 18); D.S.hp = D.maxHp(); D.S.mp = D.maxMp(); clearMobs(); sleeping = false; }); };
 
 // ---------- локации
-function show(z) { if (Z && Z !== z) { Z.leave?.(); Z.group.visible = false; } setZone(z); z.group.visible = true; setWater(z.outdoor ? z.terrain : null, z.water); setGrass(z.grass === 0 ? null : z.terrain || null, z.grass || 1); if (z.cam) Object.assign(G.cam, z.cam); else if (G.cam.pitch > .8) { G.cam.pitch = .52; G.cam.dist = 10; } }
+const LOOK = { bloom: .55, thr: .95, vig: .32, sat: 1, rays: .5 }; // картинка по умолчанию; локация меняет её полем look: {bloom, vig, tint...}
+function show(z) { if (Z && Z !== z) { Z.leave?.(); Z.group.visible = false; } setZone(z); z.group.visible = true; setWater(z.outdoor ? z.terrain : null, z.water); setGrass(z.grass === 0 ? null : z.terrain || null, z.grass || 1); Object.assign(look, LOOK, z.look, { tint: look.tint.set(z.look?.tint || '#fff') }); if (z.cam) Object.assign(G.cam, z.cam); else if (G.cam.pitch > .8) { G.cam.pitch = .52; G.cam.dist = 10; } }
 function arrive(z, at) { if (cine) endCine(); clearMobs(); clearShots(); clearFx(); vfx.clear(); show(z); D.S.zone = z.id; z.field?.applyGone(); loadBuilds(); const s = Array.isArray(at) ? at : z.spawns[at] || z.spawns.start, p = G.player; p.place(s[0], s[1], s[2] ?? Math.PI); G.cam.yaw = (s[2] ?? Math.PI) + Math.PI; snapCam(); z.enter?.(at); ui.zone(z); ui.refresh(); }
 // Перейти в локацию: id, точка появления (имя из spawns или [x,z,угол]). quiet: без заставки с названием
 G.travel = async (id, at = 'start', { quiet, then } = {}) => { if (G.busy) return; G.busy = true; G.releaseInput(); const z = zones[id]; await fadeTo(true); if (!z.built) { ui.loading(z.name); try { await buildZone(z, v => ui.loading(z.name, v)); await warm(z); } catch (e) { console.error(e); ui.loading(); G.busy = false; await fadeTo(false); ui.toast('Не загрузилось. Проверь связь и попробуй снова'); return; } ui.loading(); } arrive(z, at); then?.(); G.busy = false; persist(); await fadeTo(false); if (!quiet) ui.title(z.name, z.sub); };
@@ -95,7 +99,7 @@ function snapCam() { const p = G.player, c = G.cam; c.x = p.x; c.y = p.y; c.z = 
 G.snapCam = snapCam;
 function camera(dt) {
   const C = G.camera, c = G.cam, p = G.player;
-  if (G.title) { const a = time * .035 + 2.2, port = innerWidth < innerHeight, r = port ? 34 : 30; const x = LH.x + Math.sin(a) * r, z = LH.z + Math.cos(a) * r; C.position.set(x, Math.max(heightAt(x, z) + 4, LH.h + 5), z); const s = port ? 0 : 9; C.lookAt(LH.x - Math.cos(a) * s, LH.h + (port ? 8 : 7), LH.z + Math.sin(a) * s); return; }
+  if (G.title) { if (G.titleCam) { G.titleCam(dt, time); return; } const a = time * .035 + 2.2, port = innerWidth < innerHeight, r = port ? 34 : 30; const x = LH.x + Math.sin(a) * r, z = LH.z + Math.cos(a) * r; C.position.set(x, Math.max(heightAt(x, z) + 4, LH.h + 5), z); const s = port ? 0 : 9; C.lookAt(LH.x - Math.cos(a) * s, LH.h + (port ? 8 : 7), LH.z + Math.sin(a) * s); return; }
   c.yaw -= (G.turn || 0) * .75 * dt; if (keys.KeyZ) c.yaw += dt * 2; if (keys.KeyV) c.yaw -= dt * 2; const b = boss(), k = b ? b.D.zoom || 1.35 : p.drawing ? 1.12 : 1; c.zoom = damp(c.zoom ?? 1, k, 2, dt); let tx = p.x + Math.sin(p.rot) * p.v * .16, tz = p.z + Math.cos(p.rot) * p.v * .16; if (p.drawing) { tx += Math.sin(p.rot) * 2.2; tz += Math.cos(p.rot) * 2.2; } if (b) { const q = clamp(1.4 - dist2(b.x, b.z, p.x, p.z) / 40) * .24; tx = lerp(tx, b.x, q); tz = lerp(tz, b.z, q); }
   c.x = damp(c.x, tx, 7, dt); c.z = damp(c.z, tz, 7, dt); c.y = damp(c.y, p.y, 6, dt); let d = c.dist * c.zoom, X = c.x, Y = c.y + 1.2, Q = c.z, yaw = c.yaw, pitch = c.pitch;
   if (cine) { cine.t -= dt; cine.k = damp(cine.k, cine.t > 0 ? 1 : 0, 4.5, dt); const k = cine.k; X = lerp(X, cine.x, k); Y = lerp(Y, cine.y, k); Q = lerp(Q, cine.z, k); d = lerp(d, cine.dist, k); pitch = lerp(pitch, cine.pitch, k); yaw += angDiff(yaw, cine.yaw) * k; if (cine.t < -.2 && k < .03) endCine(); }
@@ -112,13 +116,13 @@ let last = performance.now();
 function frame(now) { requestAnimationFrame(frame); const real = Math.min(.1, (now - last) / 1000); last = now; if (document.hidden) return; adapt(real); step(Math.min(real, .05)); render(); }
 const lampIdle = { x: 0, y: 0, z: 0, c: '#ffc07a', p: 0, r: 9, fl: 0 };
 function step(dt) {
-  const S = D.S, p = G.player; tick++; if (G.title) { time += dt; U.uTime.value = time; updateSky('isle', .55, LH.x, LH.h, LH.z, 240); Z.field.update(dt, LH.x, LH.z); updateGrass(LH.x, 0, LH.z); camera(dt); updateWater(); Z.update?.(dt, time); updateLamps(dt, time); updateFx(dt); vfx.update(dt); ui.titleFrame?.(dt, time); return; }
+  const S = D.S, p = G.player; tick++; if (G.title) { time += dt; U.uTime.value = time; updateWeather(dt, time, Z, .55); updateSky('isle', .55, LH.x, LH.h, LH.z, 240); Z.field.update(dt, LH.x, LH.z); updateGrass(LH.x, 0, LH.z); camera(dt); updateWater(); Z.update?.(dt, time); updateLamps(dt, time); updateFx(dt); vfx.update(dt); ui.titleFrame?.(dt, time); return; }
   if (!ui.paused && !G.busy) {
     if (G.stop > 0) { G.stop -= dt; dt *= .06; } else if (G.slowmo > 0) { G.slowmo -= dt; dt *= .35; } time += dt; U.uTime.value = time; input(); if (!cine && (hitHeld || keys.KeyF || keys.KeyJ) && !document.body.classList.contains('placing')) p.attack();
     p.update(dt, time); updateMobs(dt, time); updateShots(dt, time); updateBuilds(dt, time); clockwork(dt); Z.field?.update(dt, p.x, p.z); updateChests(dt); Z.update?.(dt, time); updateFx(dt); vfx.update(dt); if (Z.terrain) updateGrass(p.x, p.y, p.z); if (tick % 120 === 0) Z.field?.regrow(G.clock, p.x, p.z);
     if ((saveT += dt) > 12) { saveT = 0; persist(); }
   }
-  camera(dt); updateSky(Z.sky, S.tod, G.cam.x, G.cam.y, G.cam.z, G.low ? Math.min(105, Z.far) : Z.far, Z.outdoor); updateWater(); const n = env.night; Object.assign(lampIdle, { x: p.x + Math.sin(p.rot) * .7, y: p.y + 2, z: p.z + Math.cos(p.rot) * .7, p: n * 7 }); updateLamps(dt, time, Z.outdoor || n ? [lampIdle, ...buildLamps(n)] : [lampIdle]); ui.frame(); if (tick % 4 === 0) ui.mini();
+  camera(dt); updateWeather(dt, time, Z, S.tod); updateSky(Z.sky, S.tod, G.cam.x, G.cam.y, G.cam.z, G.low ? Math.min(105, Z.far) : Z.far, Z.outdoor); updateWater(); const n = env.night; Object.assign(lampIdle, { x: p.x + Math.sin(p.rot) * .7, y: p.y + 2, z: p.z + Math.cos(p.rot) * .7, p: n * 7 }); updateLamps(dt, time, Z.outdoor || n ? [lampIdle, ...buildLamps(n)] : [lampIdle]); ui.frame(); if (tick % 4 === 0) ui.mini();
   if (tick % 12 === 0) ambience({ zone: Z.id, sea: Z.outdoor ? clamp(1 - p.y / 7) : 0, wind: Z.outdoor ? clamp(p.y / 14) : 0, night: Z.outdoor ? n : 0, fire: nearBuild('fire', 8) ? 1 : 0, boss: boss()?.k, fight: mobs.some(m => m.aggro > 0 && m.D.dmg && m.hp > 0) });
 }
 G.step = step;
@@ -135,7 +139,7 @@ async function boot() {
   const hot = await new Promise(r => { const h = window.claude?.hot; if (h?.ready) { const t = setTimeout(() => r({}), 1500); h.ready(d => { clearTimeout(t); r(d || {}); }); } else r(h?.data || {}); });
   const saved = D.adopt(hot.save) || D.load(); window.claude?.hot?.snapshot?.(() => { persist(); return { save: D.S, play: !G.title }; });
   let k = 0; const step1 = p => p.then(v => { prog(.05 + ++k * .06); return v; }); await Promise.all([step1(need('weapons')), step1(need('items')), step1(need('town')), step1(needRig(D.S.hero))]);
-  initSky(); initWater(); initGrass(); initLamps(); initFx(); vfx.init(); initPost(R); setZone(zones.isle); G.player = new Player(); G.player.rig.obj.visible = false; await buildZone(zones.isle, v => prog(.3 + v * .5)); show(zones.isle); await renderIcons(iconList(), icons); prog(.95);
+  initSky(); initWeather(); initWater(); initGrass(); initLamps(); initFx(); vfx.init(); initPost(R); setZone(zones.isle); G.player = new Player(); G.player.rig.obj.visible = false; await buildZone(zones.isle, v => prog(.3 + v * .5)); show(zones.isle); await renderIcons(iconList(), icons); prog(.95);
   ui.init(); G.applyQuality(); await warm(zones.isle); prog(1); const play = $('#play'), cont = !!(saved && D.S.pos); play.textContent = cont ? `Продолжить, день ${D.S.day}` : 'Играть'; $('#anew').hidden = !cont; $('#load').hidden = true; $('#menu').hidden = false;
   play.onclick = () => { initAudio(); sfx.craft(); cont ? G.fade(enter) : ui.heroes(() => G.fade(enter)); }; $('#anew').onclick = () => ui.confirmNew(() => { D.wipe(); initAudio(); ui.heroes(() => G.fade(enter)); }); $('#opts').onclick = () => ui.settings(); if (hot.play) await enter(); last = performance.now(); requestAnimationFrame(frame); G.ready = true;
 }

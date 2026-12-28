@@ -44,7 +44,7 @@ export function drop(item, n, x, z, y0 = .8) {
   loot.push({ item, n, o, x, y: heightAt(x, z) + y0, z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: rand(3.4, 5), t: 0 });
 }
 export function treeFall(n, geo, material, dir) { const o = new THREE.Mesh(geo, material); o.castShadow = true; o.position.set(n.x, n.y - .05, n.z); o.scale.setScalar(n.s); G.scene.add(o); falls.push({ o, t: 0, dir, n }); }
-export function gain(item, n) { S.inv[item] = (S.inv[item] || 0) + n; if (item === 'wood') S.stats.wood += n; G.ui.gain(item, n); }
+export function gain(item, n) { S.inv[item] = (S.inv[item] || 0) + n; if (item === 'wood') S.stats.wood += n; G.ui.gain(item, n); G.onGain?.(item, n); }
 export function clearFx() { for (const l of loot) G.scene.remove(l.o); loot.length = 0; for (const r of rings) G.scene.remove(r.o); rings.length = 0; }
 
 export function updateFx(dt) {
