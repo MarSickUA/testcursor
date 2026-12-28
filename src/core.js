@@ -36,6 +36,7 @@ export const FOG = `uniform vec3 uFogC,uFogS,uSunDir;uniform vec2 uFogR;uniform 
 vec3 applyFog(vec3 c,vec3 d,float camY){float l=length(d);float f=smoothstep(uFogR.x,uFogR.y,l);float y=max(camY+d.y-uFogH.y,0.);
 f=max(f,min(1.-exp(-l*uFogH.x),uFogH.w)*exp(-y*uFogH.z));vec3 fc=mix(uFogC,uFogS,pow(max(dot(d/l,uSunDir),0.),6.)*.65);return mix(c,fc,f);}`;
 const SC = THREE.ShaderChunk;
+SC.lights_pars_begin = SC.lights_pars_begin.replace('max( pow( lightDistance, decayExponent ), 0.01 )', 'pow( max( lightDistance, 1.3 ), decayExponent )'); // лампа вплотную к стволу или стене не выжигает их добела
 SC.fog_pars_vertex = '#ifdef USE_FOG\nvarying vec3 vFogV;\n#endif'; SC.fog_vertex = '#ifdef USE_FOG\nvFogV=mvPosition.xyz;\n#endif';
 SC.fog_pars_fragment = `#ifdef USE_FOG\nvarying vec3 vFogV;${FOG}\n#endif`; SC.fog_fragment = '';
 SC.opaque_fragment += '\n#ifdef USE_FOG\ngl_FragColor.rgb=applyFog(gl_FragColor.rgb,vFogV*mat3(viewMatrix),cameraPosition.y);\n#endif';

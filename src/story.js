@@ -17,10 +17,10 @@ async function reel(shots) {
   for (const s of shots) { if (skip) break; caption(s.say); s.go?.(); await G.cine(s); } removeEventListener('pointerdown', tap, true); removeEventListener('keydown', tap, true); skipHint(false); caption(); return !skip;
 }
 export async function intro(LH) {
-  const p = G.player, R = p.rig, y = heightAt(p.x, p.z), ly = heightAt(LH.x, LH.z); p.rot = Math.PI; R.shot('Lie_Idle', { fade: 0, loop: true });
+  const p = G.player, R = p.rig, y = heightAt(p.x, p.z), ly = heightAt(LH.x, LH.z), port = innerWidth < innerHeight; p.rot = Math.PI; R.shot('Lie_Idle', { fade: 0, loop: true });
   const full = await reel([
     { say: 'Шторм разбил корабль о скалы', x: p.x - 1.1, z: p.z + .5, y: y + .8, dist: 7, dv: -.34, pitch: .22, yaw: 2.3, spin: -.06, t: 3.4, cut: true, hold: true },
-    { say: 'Маяк на холме давно не горел', x: LH.x, z: LH.z, y: ly + 7.4, dist: 25, dv: -1, pitch: .1, yaw: .5, spin: .06, t: 3.6, cut: true, hold: true, far: true },
+    { say: 'Маяк на холме давно не горел', x: LH.x, z: LH.z, y: ly + (port ? 7.4 : 8.6), dist: port ? 25 : 32, dv: -1, pitch: .1, yaw: .5, spin: .06, t: 3.6, cut: true, hold: true, far: true },
     { say: 'Кто-то должен зажечь его снова', x: p.x, z: p.z, y: y + 1, dist: 4.6, dv: .5, pitch: .3, yaw: -2.75, spin: .16, t: 3.2, cut: true, go: () => R.shot('Lie_StandUp', { fade: .05, speed: .85 }) },
   ]); if (!full && R.over?.n !== 'Lie_StandUp') R.shot('Lie_StandUp', { fade: .05, from: .7, speed: 1.5 }); sfx.quest?.();
 }
