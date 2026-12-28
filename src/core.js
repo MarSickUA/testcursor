@@ -56,8 +56,8 @@ THREE.Material.prototype.onBeforeCompile = function (s) { Object.assign(s.unifor
 // wind: качается (атрибут sway); fade: дырявится между камерой и героем; soft: мягкий свет; dis: рассыпается в угли через m.dis(0..1); glow: сила свечения
 export function mat(o = {}) {
   const { wind, fade, rim = 1, soft, dis, glow = 2.2, disK = 7, ...p } = o;
-  const m = new THREE.MeshLambertMaterial({ vertexColors: !p.map, ...p }), own = dis ? { uDis: { value: 0 }, uEdge: { value: new THREE.Color(dis === true ? '#ff8a3a' : dis) } } : {};
-  if (dis) m.dis = v => { own.uDis.value = v; };
+  const m = new THREE.MeshLambertMaterial({ vertexColors: !p.map, ...p }), own = dis ? { uDis: { value: 0 }, uGl: { value: 1 }, uEdge: { value: new THREE.Color(dis === true ? '#ff8a3a' : dis) } } : {};
+  if (dis) { m.dis = v => { own.uDis.value = v; }; m.lit = v => { own.uGl.value = v; }; } // lit: притушить или разжечь светящиеся части
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, own);
     if (soft) s.fragmentShader = `#define WRAP ${(+soft).toFixed(2)}\n` + s.fragmentShader;
@@ -70,11 +70,11 @@ export function mat(o = {}) {
         #endif
         {float ph=ip.x*.35+ip.z*.27; transformed.x+=sway*uWind*(sin(uTime*1.3+ph)*.09+sin(uTime*3.1+ph*2.+position.y*2.)*.025); transformed.z+=sway*uWind*cos(uTime*1.1+ph)*.06;}`);
     if (dis) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOb;').replace('#include <fog_vertex>', '#include <fog_vertex>\nvOb=position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform vec2 uRes,uP;uniform float uPd;uniform vec3 uRim;${dis ? 'uniform float uDis;uniform vec3 uEdge;varying vec3 vOb;float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}' : ''}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform vec2 uRes,uP;uniform float uPd;uniform vec3 uRim;${dis ? 'uniform float uDis,uGl;uniform vec3 uEdge;varying vec3 vOb;float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}' : ''}`)
       .replace('#include <color_fragment>', '#ifdef USE_COLOR_ALPHA\ndiffuseColor.rgb*=vColor.rgb;\n#elif defined(USE_COLOR)\ndiffuseColor.rgb*=vColor;\n#endif')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         #ifdef USE_COLOR_ALPHA
-        totalEmissiveRadiance+=diffuseColor.rgb*(1.-vColor.a)*${glow.toFixed(2)};
+        totalEmissiveRadiance+=diffuseColor.rgb*(1.-vColor.a)*${glow.toFixed(2)}${dis ? '*uGl' : ''};
         #endif
         ${dis ? 'if(uDis>0.){float q=n3(vOb*DISK)*.7+n3(vOb*DISK*2.7)*.3;if(q<uDis*1.05)discard;totalEmissiveRadiance+=uEdge*smoothstep(uDis*1.05+.13,uDis*1.05,q)*5.;}' : ''}`)
       .replace('#include <opaque_fragment>', `float rimF=pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.);
@@ -82,9 +82,9 @@ export function mat(o = {}) {
     if (dis) s.fragmentShader = `#define DISK ${disK.toFixed(1)}\n` + s.fragmentShader;
     if (fade) s.fragmentShader = s.fragmentShader.replace('#include <clipping_planes_fragment>', `
         {vec2 q=gl_FragCoord.xy/uRes-uP; q.x*=uRes.x/uRes.y;
-        if(vViewPosition.z<uPd-.9){float k=smoothstep(.13,.27,length(q))*smoothstep(2.5,6.,vViewPosition.z);
+        if(vViewPosition.z<uPd-.9){float n=smoothstep(.45,.95,vViewPosition.z/uPd),r=mix(.62,.25,n),k=smoothstep(r*.5,r,length(q))*smoothstep(2.,4.5,vViewPosition.z); // чем ближе к камере, тем шире дыра
           float b=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));
-          if(b>k+.12) discard;}}`);
+          if(b>k+mix(.03,.12,n)) discard;}}`);
   };
   m.customProgramCacheKey = () => `m${wind ? 1 : 0}${fade ? 1 : 0}${rim}_${soft || 0}${dis ? 'd' + disK : ''}${glow}`;
   return m;

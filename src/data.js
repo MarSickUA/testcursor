@@ -3,9 +3,11 @@ export const ITEMS = {
   wood: 'Древесина', stone: 'Камень', fiber: 'Волокно', berry: 'Ягоды', meat: 'Сырое мясо', cooked: 'Жаркое',
   hide: 'Шкура', ore: 'Железная руда', ingot: 'Слиток', crystal: 'Кристалл', essence: 'Эссенция тьмы', bandage: 'Бинт',
   arrow: 'Стрелы', potion: 'Зелье лечения', mpotion: 'Зелье маны', coin: 'Монеты', bone: 'Кость', fang: 'Клык вожака',
-  obsidian: 'Обсидиан', ember: 'Пламенная руда', soul: 'Камень души', scale: 'Драконья чешуя',
+  shroom: 'Светогриб', fish: 'Рыба', soup: 'Уха', obsidian: 'Обсидиан', ember: 'Пламенная руда', soul: 'Камень души', scale: 'Драконья чешуя',
 };
-export const FOOD = { berry: [10, 2], cooked: [45, 12], meat: [12, -6] }; // [сытость, здоровье]
+export const FOOD = { berry: [10, 2], cooked: [45, 12], meat: [12, -6], shroom: [14, 4, 25], fish: [14, 2], soup: [70, 45, 30] }; // [сытость, здоровье, мана]
+// Что съесть по кнопке еды: голодному сытное, иначе перекус
+export const foodPick = () => (S.food < 45 ? ['soup', 'cooked', 'shroom', 'fish', 'berry', 'meat'] : ['cooked', 'shroom', 'berry', 'fish', 'soup', 'meat']).find(k => S.inv[k]);
 // Модель предмета из assets/items.glb или weapons.glb. Чего здесь нет, рисует ITEM_MODEL в models.js
 export const ITEM_LOOK = { wood: ['wood-log-stack', .75], stone: ['stone-chunks-large', .95], ore: ['copper-nuggets', 2], ingot: ['iron-bars', 1.1], hide: ['textiles-a', 1.3], cooked: ['plate-food-a', 1.2], coin: ['money-single', 1.9], arrow: ['arrow-bow-bundle', 1], potion: ['potion-medium-red', 1.7], mpotion: ['potion-medium-blue', 1.7], bone: ['bone-A', 1.5] };
 
@@ -15,7 +17,7 @@ export const GEAR = {
   pick: [{ n: 'Голые руки' }, { n: 'Каменная кирка', m: 'pickaxe' }, { n: 'Железная кирка', m: 'pickaxe-gold' }],
   sword: [{ n: 'Кулаки', d: 7 }, { n: 'Каменный клинок', d: 15, m: 'sword-1handed' }, { n: 'Железный меч', d: 27, m: 'sword-b' }, { n: 'Клинок маяка', d: 44, m: 'sword-g', el: 'ice' }, { n: 'Пламенный клинок', d: 68, m: 'sword-f', el: 'fire' }],
   bow: [{ n: 'Нет лука' }, { n: 'Простой лук', d: 17, m: 'bow-with-string' }, { n: 'Охотничий лук', d: 30, m: 'bow-a-with-string' }, { n: 'Костяной лук', d: 48, m: 'bow-c-with-string' }],
-  staff: [{ n: 'Нет посоха' }, { n: 'Посох ученика', d: 16, m: 'staff-a' }, { n: 'Посох чародея', d: 30, m: 'staff-b' }, { n: 'Посох солнца', d: 50, m: 'staff-d' }],
+  staff: [{ n: 'Нет посоха' }, { n: 'Посох ученика', d: 16, m: 'staff-a' }, { n: 'Посох чародея', d: 30, m: 'staff-b' }, { n: 'Посох солнца', d: 46, m: 'staff-d' }],
   shield: [{ n: 'Нет щита', r: 0 }, { n: 'Деревянный щит', r: .1, m: 'shield-round' }, { n: 'Железный щит', r: .18, m: 'shield-b' }],
   armor: [{ n: 'Дорожная одежда', r: 0 }, { n: 'Кожаный доспех', r: .25 }, { n: 'Железный доспех', r: .45 }, { n: 'Обсидиановый доспех', r: .58 }],
 };
@@ -33,9 +35,9 @@ export const HEROES = {
 // Стихии посоха: обычный снаряд и сильное заклинание. own: открыта с самого начала. Логика в combat.js
 export const SPELLS = {
   fire: { n: 'Огонь', d: 'Взрыв и поджог', c: '#ff7a2a', mana: 7, own: true, big: 'Метеор', bigMana: 34, cd: 9 },
-  ice: { n: 'Лёд', d: 'Замедляет, трижды попал: заморозил', c: '#7fdcff', mana: 6, big: 'Ледяная звезда', bigMana: 30, cd: 8 },
-  storm: { n: 'Буря', d: 'Молния прыгает по врагам', c: '#ffe45a', mana: 9, big: 'Гнев бури', bigMana: 38, cd: 10 },
-  light: { n: 'Свет', d: 'Бьёт нежить вдвое, лечит тебя', c: '#fff0b0', mana: 8, big: 'Круг исцеления', bigMana: 40, cd: 16 },
+  ice: { n: 'Лёд', d: 'Замедляет, трижды попал: заморозил', c: '#7fdcff', mana: 5, big: 'Ледяная звезда', bigMana: 30, cd: 8 },
+  storm: { n: 'Буря', d: 'Молния прыгает по врагам', c: '#ffe45a', mana: 7, big: 'Гнев бури', bigMana: 38, cd: 10 },
+  light: { n: 'Свет', d: 'Бьёт нежить вдвое, лечит тебя', c: '#fff0b0', mana: 6, big: 'Круг исцеления', bigMana: 40, cd: 16 },
 };
 export const SKILLS = { sword: { n: 'Вихрь', st: 32, cd: 6 }, bow: { n: 'Град стрел', arrows: 3, cd: 8 }, staff: {} }; // сильный приём каждого оружия
 // near: какая постройка нужна рядом; out: сколько штук выходит
@@ -50,6 +52,8 @@ export const RECIPES = [
   { gear: 'armor', lvl: 1, cost: { hide: 5, fiber: 6 }, d: 'Урон по тебе меньше на 25%' },
   { item: 'bandage', cost: { fiber: 4, berry: 2 }, d: 'Лечит 45 здоровья' },
   { item: 'cooked', cost: { meat: 1 }, near: 'fire', d: 'Сытость +45, здоровье +12' },
+  { item: 'cooked', cost: { fish: 1 }, near: 'fire', d: 'Рыба на углях. Рыбачат с причала' },
+  { item: 'soup', cost: { fish: 2, shroom: 1 }, near: 'fire', d: 'Сытость +70, здоровье +45, мана +30' },
   { item: 'potion', cost: { berry: 5, essence: 1 }, near: 'fire', d: 'Лечит 90 здоровья' },
   { item: 'mpotion', cost: { fiber: 4, essence: 1 }, near: 'fire', d: 'Возвращает 70 маны' },
   { item: 'ingot', cost: { ore: 2, wood: 1 }, near: 'furnace', d: 'Основа железных вещей' },
@@ -112,8 +116,17 @@ export const have = cost => Object.entries(cost).every(([k, n]) => num(k) >= n);
 export const pay = cost => { for (const k in cost) S.inv[k] -= cost[k]; };
 export const perk = k => S.perks[k] || 0;
 export const bonus = k => HEROES[S.hero]?.b[k] || 0;
-export const maxHp = () => 100 + perk('hp') * 20 + bonus('hp');
-export const maxMp = () => 60 + perk('mana') * 25 + bonus('mana') + S.gear.staff * 15;
+// Трофеи с боссов работают всегда. f: какой флаг их даёт
+export const TROPHIES = [
+  { f: 'alpha', n: 'Клык вожака', d: '+10% урона' }, { f: 'queen', n: 'Сердце грота', d: '+20 к здоровью' }, { f: 'necro', n: 'Корона Короля костей', d: '+30 к мане' },
+  { f: 'won', n: 'Искра маяка', d: 'Силы возвращаются на 30% быстрее' }, { f: 'dragon', n: 'Чешуя дракона', d: 'Урон по тебе меньше на 10%' },
+];
+export const trophy = f => f === 'won' ? S.won : !!S.flags[f];
+// Благословение круга камней действует до следующего рассвета
+export const BLESS = { dmg: { n: 'Сила', d: '+20% урона', c: '#ff9a5a' }, speed: { n: 'Ветер', d: 'бег быстрее на 15%', c: '#9df0c0' }, heal: { n: 'Жизнь', d: 'раны затягиваются сами', c: '#ff9ac0' } };
+export const bless = k => S.bless?.day === S.day && S.bless.k === k;
+export const maxHp = () => 100 + perk('hp') * 20 + bonus('hp') + (trophy('queen') ? 20 : 0);
+export const maxMp = () => 60 + perk('mana') * 25 + bonus('mana') + S.gear.staff * 15 + (trophy('necro') ? 30 : 0);
 export const give = (k, n = 1) => { S.inv[k] = (S.inv[k] || 0) + n; };
 export const xpNeed = () => 40 + S.lvl * 30;
 
@@ -134,6 +147,8 @@ export const QUESTS = [
   { t: 'Спустись в склеп', n: 1, v: () => F('crypt'), h: 'Вход у старых руин. Возьми бинты и щит', at: 'crypt' },
   { t: 'Победи Короля костей', n: 1, v: () => F('necro'), h: 'Он ждёт в самом низу склепа', at: 'crypt' },
   { t: 'Построй верстак и сделай железную кирку', n: 2, v: () => S.gear.pick, h: 'Печь плавит руду в слитки' },
+  { t: 'Спустись в хрустальный грот', n: 1, v: () => F('cave'), h: 'Старая шахта у подножия горы. Кристаллы и алтарь льда там', at: 'cave' },
+  { t: 'Победи Матку жиж', n: 1, v: () => F('queen'), h: 'Она в глубине грота. Не стой в слизи', at: 'cave' },
   { t: 'Собери механизм маяка', n: 2, v: () => S.stage, h: '12 слитков и 15 волокна', at: 'light' },
   { t: 'Зажги линзу', n: 3, v: () => S.stage, h: 'Кристаллы растут в лиловой роще, эссенция падает с нежити', at: 'light' },
   { t: 'Победи Стража', n: 1, v: () => +S.won, h: 'Уходи из красных кругов', at: 'light' },
