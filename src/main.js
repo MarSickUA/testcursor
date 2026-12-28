@@ -7,7 +7,7 @@ import { initSky, updateSky, env } from './sky.js';
 import { initWater, setWater, updateWater } from './water.js';
 import { initGrass, setGrass, updateGrass, grassAmount } from './grass.js';
 import { initLamps, updateLamps } from './lamps.js';
-import { initPost, render, look } from './post.js';
+import { initPost, render, compile, look } from './post.js';
 import { renderIcons, iconList } from './models.js';
 import * as D from './data.js';
 import { initFx, updateFx, shakeAmt, quake, spark, clearFx, buzz } from './fx.js';
@@ -98,7 +98,7 @@ const CAST = { isle: 'slime minion shade wolf* wisp deer', cave: 'cslime spore m
 const keep = () => { for (const q of R.info.programs) if (!q.kept) { q.kept = true; q.usedTimes++; } };
 const warm = async z => {
   const v = z.group.visible, L = []; z.group.visible = true; for (const k of (CAST[z.id] || '').split(' ')) { const id = k.replace('*', ''); if (MOBS[id]) try { const m = spawnMob(id, G.player.x, G.player.z, { elite: k !== id && 'fury' }); if (m) L.push(m); } catch (e) { console.warn('warm', id, e); } }
-  R.compile(G.scene, G.camera); keep(); L.forEach(removeMob); z.group.visible = v;
+  const done = compile(); keep(); L.forEach(removeMob); z.group.visible = v; await done; // compile() из post.js: шейдеры для холста и для пост-обработки разные
 };
 
 // ---------- камера

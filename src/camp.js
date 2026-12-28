@@ -6,6 +6,7 @@ import { Batch, fadeMat, propMat, propMesh, prop, loadTexture, texture } from '.
 import { needRig, Rig } from './rig.js';
 import { S, pay } from './data.js';
 import { spark, burst, buzz, text } from './fx.js';
+import { vfx } from './vfx.js';
 import { env } from './sky.js';
 import { heightAt, push } from './zone.js';
 import { MOBS, mobs, spawnMob } from './mobs.js';
@@ -147,7 +148,7 @@ let tick = 0; export const campParts = () => [...solid, cloth, air, boat, ship, 
 export const campCrowd = () => crowd;
 export function updateCamp(dt, time) {
   const p = G.player, title = G.title || !p, d = title ? 999 : dist2(p.x, p.z, CAMP.x, CAMP.z), n = env.night, near = d < 50; tick++; air.material.uniforms.uN.value = clamp((n - .12) / .4); if (tick % 12 === 0) for (const l of lamps) if (!l.on) l.off = n < .22;
-  boat.position.y = Math.sin(time * 1.1) * .07 + .02; boat.rotation.set(Math.sin(time * .9) * .04, .25, Math.sin(time * 1.3) * .05); if (ship.visible) { ship.position.y = -.62 + Math.sin(time * .7) * .09; ship.rotation.set(Math.sin(time * .6) * .015, -.75, Math.sin(time * .8) * .03); } if (near && Math.random() < dt * 30) spark(CAMP.x + FIRE[0], CAMP.h + .4, CAMP.z + FIRE[1], Math.random() < .5 ? '#ff7a1f' : '#ffb52e', { up: 1.7, v: .25, s: .62, l: .6 });
+  boat.position.y = Math.sin(time * 1.1) * .07 + .02; boat.rotation.set(Math.sin(time * .9) * .04, .25, Math.sin(time * 1.3) * .05); if (ship.visible) { ship.position.y = -.62 + Math.sin(time * .7) * .09; ship.rotation.set(Math.sin(time * .6) * .015, -.75, Math.sin(time * .8) * .03); } if (near) vfx.burn(CAMP.x + FIRE[0], CAMP.h + .24, CAMP.z + FIRE[1], 1, { dt });
   if (crowd) { crowd.mesh.visible = near; marks.visible = near; line.visible = bob.visible = false; } if (title) { if (fox) fox.R.obj.visible = false; return; } updateSide(dt, time); if ((t1 -= dt) < 0) { t1 = .4; if (now() !== stage && d > 42) raise(now()); cast(); for (const q of npcs) q.mk = ['', 'new', 'ready'].indexOf(mark(q.w.n)); if (d < 42) doll(); } if (near) starry(dt, time, n); if (!crowd) return; foxy(dt, p); if (!near) { if (bubN) { bub.classList.remove('on'); bubN = null; } return; }
   const c = G.camera.position, M = marks.geometry, mp = M.attributes.position, mk = M.attributes.k; let k = 0, full = 0; npcs.forEach((q, i) => {
     const w = q.w, h = dist2(q.x, q.z, p.x, p.z), e = Math.hypot(c.x - q.x, c.y - (q.y || 2) - 1, c.z - q.z), l = e < (q.l === 0 ? 10 : 8.7) && full < 2 ? (full++, 0) : e < (q.l === 1 ? 20 : 17.5) ? 1 : 2; q.l = l; live(q, dt, p, h); q.lag += dt; if (l < 2 || (tick + i) % 3 === 0) { q.R.update(q.lag); q.lag = 0; } if (w.work) work(q, dt, time, h); crowd.lod(i, l, w.work !== 'fish' || q.on);
