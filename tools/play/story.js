@@ -3,7 +3,7 @@ module.exports = async ({ p, sim, travel }) => {
   await require('./lib.js')(p); const say = async f => console.log(await p.evaluate(f));
   await p.click('#play', { force: true, noWaitAfter: true }); await p.waitForTimeout(200); await say(() => { const L = [...document.querySelectorAll('#faces button, #modal .perk')].map(b => b.getAttribute('aria-label') || b.firstChild.textContent); document.querySelector('#faces [data-k=mage], #modal [data-k=mage]').click(); return 'герои: ' + L.join(', '); });
   await p.waitForTimeout(600); await p.evaluate(() => document.querySelector('#heroes [data-go]')?.click());
-  await p.waitForFunction('!G.title', null, { polling: 100, timeout: 9000 }); await sim(1);
+  await p.waitForFunction('!G.title', null, { polling: 100, timeout: 30000 }); await sim(1);
   await say(() => ['wood', 'stone', 'fiber', 'berry'].map(k => BOT.seek(k, 12, 25)).join('; ') + ` | ${D.S.hero} посох ${D.S.gear.staff}`);
   await say(() => { const out = []; for (const [g, l] of [['axe', 1], ['pick', 1], ['sword', 1], ['bow', 1]]) { D.S.inv.wood = D.S.inv.stone = D.S.inv.fiber = 30; G.ui.craft(D.RECIPES.find(r => r.gear === g && r.lvl === l)); out.push(g + D.S.gear[g]); } BOT.run(.3); return 'крафт: ' + out + ' задание ' + D.S.quest; });
   await say(async () => { // жители ходят по лагерю и появляются не сразу: ждём и ищем их по кнопке действия
