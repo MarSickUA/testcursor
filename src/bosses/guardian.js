@@ -8,6 +8,9 @@ import { flash } from '../lamps.js';
 import { vfx } from '../vfx.js';
 import { collide, hurtBuild, builds } from '../builds.js';
 import { sfx } from '../audio.js';
+import { finale } from '../story.js';
+
+const LH = { x: 84, z: -34 }; // то же место, что в isle.js
 
 const st = (r, s, i, top = '#a9a4a6', y = 0) => p(geo.ico(r, 2), '#4c4a58', [0, y, 0], [0, i, 0], s, { top, jit: .5, flat: true, seed: i }), moss = (r, pos, s) => p(geo.sph(r, 9, 6), '#4d8a3a', pos, [0, 0, .2], s, { top: '#8fc94c' }), core = (r, pos, c = '#ff9a2e') => p(geo.oct(r), c, pos, [0, 0, 0], [1, 1, 1], { glow: 1, top: '#ffd76a' });
 // Глыбы по костям: [кость, геометрия]. Размеры в метрах, в осях кости. Тело сложено из скалы и обломков башни, голова: старый фонарь маяка
@@ -41,7 +44,7 @@ defMob('guardian', {
   pose(m, dt) {
     if (!m.parts) return; let rest = 0; for (const c of m.parts) { if (c.on) continue; const k = clamp((m.t - c.d) / .6); if (k >= 1) { c.on = true; c.x.position.set(0, 0, 0); c.x.rotation.set(0, 0, 0); c.x.scale.setScalar(m.R.unit); c.o.getWorldPosition(_v); burst(_v.x, _v.y, _v.z, '#a9a4a6', 6, 2.4, .12); sfx.mine(); quake(.16); continue; } rest++; const e = k * k * (3 - 2 * k); c.o.updateWorldMatrix(true, false); c.o.getWorldPosition(_v).lerp(c.s, 1 - e); _v.y += Math.sin(Math.min(1, k * 1.15) * Math.PI) * 1.5 - (k <= 0 ? .25 : 0); c.x.position.copy(c.o.worldToLocal(_v)); c.x.rotation.set(c.q * (1 - e), c.q * 1.3 * (1 - e), 0); if (k > 0 && !c.go) { c.go = true; burst(c.s.x, c.s.y + .1, c.s.z, '#8a7354', 9, 3.4, .15); vfx.smoke(c.s.x, c.s.y + .2, c.s.z, { n: 2, s: .9, color: '#8a7354', up: .6 }); } } if (!rest) m.parts = null;
   },
-  onWake() { }, end: dim, die() { dim(); S.won = true; quake(1.2); G.stop = .35; setTimeout(() => { sfx.level(); G.ui.victory(); G.save(); }, 3600); },
+  onWake() { }, end: dim, die() { dim(); S.won = true; quake(1.2); G.stop = .35; G.save(); setTimeout(async () => { sfx.level(); await finale(LH); G.ui.victory(); G.save(); }, 2600); },
   ai(m, d, dt) {
     const pl = G.player, D = m.D, rage = m.hp < m.max * .5; if (pl.dead) { m.st = 'chase'; m.cd = 2; return; }
     if (m.st === 'wake') { if (m.t > 2.45 && !m.lit) { m.lit = true; m.stone.lit(1); sfx.roar(); quake(1); buzz(200); vfx.wave(m.x, m.z, 10, '#ffb340', .8); flash(m.x, m.y + 3, m.z, '#ffb340', 120, 24, .8); m.R.shot('Melee_2H_Slam', { from: .1, speed: 1.05 }); } if (m.lit && m.t > 3.25 && !m.pound) { m.pound = true; const x = m.x + Math.sin(m.rot) * 2.6, z = m.z + Math.cos(m.rot) * 2.6; vfx.boom('slam', x, heightAt(x, z), z, 4); sfx.slam(); quake(1.1); } if (m.t > 4) { m.st = 'chase'; m.cd = .5; m.immune = false; } return; } if (rage && !m.roared) { m.roared = true; sfx.roar(); quake(.8); m.stone.lit(1.8); G.ui.toast('Страж в ярости'); vfx.wave(m.x, m.z, 9, '#ff7a3a', .7); }
