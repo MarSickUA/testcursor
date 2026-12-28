@@ -1,7 +1,7 @@
 // Бой: снаряды, стихии, заклинания, сильные приёмы, удары по площади
 import { G, clamp, rand, pick, dist2, angDiff } from './core.js';
 import { Z, heightAt, push } from './zone.js';
-import { S, GEAR, SPELLS, SKILLS, perk, bonus, maxHp, trophy } from './data.js';
+import { S, GEAR, SPELLS, SKILLS, perk, bonus, maxHp, trophy, bless } from './data.js';
 import { KIND } from './nodes.js';
 import { mobs, hitMob, mid } from './mobs.js';
 import { builds, hurtBuild } from './builds.js';
@@ -12,7 +12,7 @@ import { sfx } from './audio.js';
 
 export const shots = [], fields = [];
 // Урон героя данным видом оружия без учёта случайности
-export const power = k => GEAR[k][S.gear[k]].d * (1 + perk('dmg') * .15) * (1 + bonus(k)) * (trophy('alpha') ? 1.1 : 1) * (G.buff?.dmg || 1);
+export const power = k => GEAR[k][S.gear[k]].d * (1 + perk('dmg') * .15) * (1 + bonus(k)) * (trophy('alpha') ? 1.1 : 1) * (bless('dmg') ? 1.2 : 1) * (G.buff?.dmg || 1);
 export const critRoll = (add = 0) => Math.random() < .07 + perk('crit') * .1 + bonus('crit') + add;
 const pl = () => G.player, COL = { arrow: '#ffe7b0', fire: '#ff8a3a', ice: '#8fe4ff', storm: '#ffe45a', light: '#fff0b0', orb: '#b98bff', bone: '#c9b8ff' };
 
@@ -62,10 +62,10 @@ export function afflicted(m, dt) {
 // ---------- магия. t: {x,y,z} цель, a: курс, y: высота посоха
 const RNG = 20;
 export const CAST = {
-  fire(o) { shoot({ kind: 'fire', el: 'fire', ...o, v: 17, r: .4, boom: 2.3, dmg: power('staff') * rand(.92, 1.08), crit: critRoll(), hit(m, s) { const l = Math.hypot(s.vx, s.vz); hitMob(m, s.dmg * (s.crit ? 2 : 1), s.vx / l, s.vz / l, s.crit, { el: 'fire' }); afflict(m, 'fire', s.dmg); } }); sfx.fire(); },
-  ice(o) { shoot({ kind: 'ice', ...o, v: 24, r: .35, pierce: 1, dmg: power('staff') * .85 * rand(.92, 1.08), crit: critRoll(), hit(m, s) { const l = Math.hypot(s.vx, s.vz); hitMob(m, s.dmg * (s.crit ? 2 : 1), s.vx / l, s.vz / l, s.crit, { el: 'ice' }); afflict(m, 'ice', s.dmg); } }); sfx.ice(); },
-  storm(o) { let from = { x: o.x, y: o.y, z: o.z }, d = power('staff') * .8, seen = new Set(), t = o.mob && o.mob.hp > 0 ? o.mob : nearest(o.x + Math.sin(o.a) * 5, o.z + Math.cos(o.a) * 5, 5); sfx.zap(); if (!t) { const e = { x: o.x + Math.sin(o.a) * 9, y: o.y, z: o.z + Math.cos(o.a) * 9 }; vfx.beam(from, e, COL.storm); return; } for (let i = 0; i < 4 && t; i++) { const e = { x: t.x, y: mid(t), z: t.z }, c = critRoll(); vfx.beam(from, e, COL.storm); vfx.impact('storm', e.x, e.y, e.z); hitMob(t, d * (c ? 2 : 1) * rand(.92, 1.08), 0, 0, c, { el: 'storm', kb: .3 }); afflict(t, 'storm', d); seen.add(t); from = e; d *= .7; t = nearest(e.x, e.z, 6.5, seen); } flash(from.x, from.y, from.z, COL.storm, 40, 11, .2); },
-  light(o) { shoot({ kind: 'light', ...o, v: 19, r: .4, home: 3.4, pierce: 1, dmg: power('staff') * .8 * rand(.92, 1.08), crit: critRoll(), hit(m, s) { const l = Math.hypot(s.vx, s.vz); hitMob(m, s.dmg * (s.crit ? 2 : 1), s.vx / l, s.vz / l, s.crit, { el: 'light' }); afflict(m, 'light', s.dmg); } }); sfx.holy(); },
+  fire(o) { shoot({ kind: 'fire', el: 'fire', ...o, v: 17, r: .4, boom: 2.3, dmg: power('staff') * .92 * rand(.92, 1.08), crit: critRoll(), hit(m, s) { const l = Math.hypot(s.vx, s.vz); hitMob(m, s.dmg * (s.crit ? 2 : 1), s.vx / l, s.vz / l, s.crit, { el: 'fire' }); afflict(m, 'fire', s.dmg); } }); sfx.fire(); },
+  ice(o) { shoot({ kind: 'ice', ...o, v: 24, r: .35, pierce: 1, dmg: power('staff') * rand(.92, 1.08), crit: critRoll(), hit(m, s) { const l = Math.hypot(s.vx, s.vz); hitMob(m, s.dmg * (s.crit ? 2 : 1), s.vx / l, s.vz / l, s.crit, { el: 'ice' }); afflict(m, 'ice', s.dmg); } }); sfx.ice(); },
+  storm(o) { let from = { x: o.x, y: o.y, z: o.z }, d = power('staff'), seen = new Set(), t = o.mob && o.mob.hp > 0 ? o.mob : nearest(o.x + Math.sin(o.a) * 5, o.z + Math.cos(o.a) * 5, 5); sfx.zap(); if (!t) { const e = { x: o.x + Math.sin(o.a) * 9, y: o.y, z: o.z + Math.cos(o.a) * 9 }; vfx.beam(from, e, COL.storm); return; } for (let i = 0; i < 4 && t; i++) { const e = { x: t.x, y: mid(t), z: t.z }, c = critRoll(); vfx.beam(from, e, COL.storm); vfx.impact('storm', e.x, e.y, e.z); hitMob(t, d * (c ? 2 : 1) * rand(.92, 1.08), 0, 0, c, { el: 'storm', kb: .3 }); afflict(t, 'storm', d); seen.add(t); from = e; d *= .7; t = nearest(e.x, e.z, 6.5, seen); } flash(from.x, from.y, from.z, COL.storm, 40, 11, .2); },
+  light(o) { shoot({ kind: 'light', ...o, v: 19, r: .4, home: 3.4, pierce: 1, dmg: power('staff') * .9 * rand(.92, 1.08), crit: critRoll(), hit(m, s) { const l = Math.hypot(s.vx, s.vz); hitMob(m, s.dmg * (s.crit ? 2 : 1), s.vx / l, s.vz / l, s.crit, { el: 'light' }); afflict(m, 'light', s.dmg); } }); sfx.holy(); },
 };
 export const BIG = {
   fire(o) { const { x, z } = o.t, d = power('staff') * 4.2; ring(x, z, 4.4, .95, '#ff9a2e', () => { vfx.boom('meteor', x, heightAt(x, z), z, 4.4); sfx.slam(); quake(1); buzz(90); flash(x, heightAt(x, z) + 2, z, '#ff8a3a', 160, 24, .6); area({ x, z, r: 4.4, dmg: d, el: 'fire', kb: 2 }); field({ x, z, r: 3.6, t: 3.2, every: .5, tick: f => area({ x: f.x, z: f.z, r: f.r, dmg: d * .05, el: 'fire', kb: 0 }), each: (dt, f) => { if (Math.random() < dt * 30) { const a = rand(6.28), q = rand(f.r); vfx.flame(x + Math.cos(a) * q, heightAt(x, z) + .1, z + Math.sin(a) * q, .8); } } }); }, true); vfx.meteor?.(x, z, .95); sfx.fire(); },

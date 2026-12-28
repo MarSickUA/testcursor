@@ -17,7 +17,7 @@ export const GEAR = {
   pick: [{ n: 'Голые руки' }, { n: 'Каменная кирка', m: 'pickaxe' }, { n: 'Железная кирка', m: 'pickaxe-gold' }],
   sword: [{ n: 'Кулаки', d: 7 }, { n: 'Каменный клинок', d: 15, m: 'sword-1handed' }, { n: 'Железный меч', d: 27, m: 'sword-b' }, { n: 'Клинок маяка', d: 44, m: 'sword-g', el: 'ice' }, { n: 'Пламенный клинок', d: 68, m: 'sword-f', el: 'fire' }],
   bow: [{ n: 'Нет лука' }, { n: 'Простой лук', d: 17, m: 'bow-with-string' }, { n: 'Охотничий лук', d: 30, m: 'bow-a-with-string' }, { n: 'Костяной лук', d: 48, m: 'bow-c-with-string' }],
-  staff: [{ n: 'Нет посоха' }, { n: 'Посох ученика', d: 16, m: 'staff-a' }, { n: 'Посох чародея', d: 30, m: 'staff-b' }, { n: 'Посох солнца', d: 50, m: 'staff-d' }],
+  staff: [{ n: 'Нет посоха' }, { n: 'Посох ученика', d: 16, m: 'staff-a' }, { n: 'Посох чародея', d: 30, m: 'staff-b' }, { n: 'Посох солнца', d: 46, m: 'staff-d' }],
   shield: [{ n: 'Нет щита', r: 0 }, { n: 'Деревянный щит', r: .1, m: 'shield-round' }, { n: 'Железный щит', r: .18, m: 'shield-b' }],
   armor: [{ n: 'Дорожная одежда', r: 0 }, { n: 'Кожаный доспех', r: .25 }, { n: 'Железный доспех', r: .45 }, { n: 'Обсидиановый доспех', r: .58 }],
 };
@@ -35,9 +35,9 @@ export const HEROES = {
 // Стихии посоха: обычный снаряд и сильное заклинание. own: открыта с самого начала. Логика в combat.js
 export const SPELLS = {
   fire: { n: 'Огонь', d: 'Взрыв и поджог', c: '#ff7a2a', mana: 7, own: true, big: 'Метеор', bigMana: 34, cd: 9 },
-  ice: { n: 'Лёд', d: 'Замедляет, трижды попал: заморозил', c: '#7fdcff', mana: 6, big: 'Ледяная звезда', bigMana: 30, cd: 8 },
-  storm: { n: 'Буря', d: 'Молния прыгает по врагам', c: '#ffe45a', mana: 9, big: 'Гнев бури', bigMana: 38, cd: 10 },
-  light: { n: 'Свет', d: 'Бьёт нежить вдвое, лечит тебя', c: '#fff0b0', mana: 8, big: 'Круг исцеления', bigMana: 40, cd: 16 },
+  ice: { n: 'Лёд', d: 'Замедляет, трижды попал: заморозил', c: '#7fdcff', mana: 5, big: 'Ледяная звезда', bigMana: 30, cd: 8 },
+  storm: { n: 'Буря', d: 'Молния прыгает по врагам', c: '#ffe45a', mana: 7, big: 'Гнев бури', bigMana: 38, cd: 10 },
+  light: { n: 'Свет', d: 'Бьёт нежить вдвое, лечит тебя', c: '#fff0b0', mana: 6, big: 'Круг исцеления', bigMana: 40, cd: 16 },
 };
 export const SKILLS = { sword: { n: 'Вихрь', st: 32, cd: 6 }, bow: { n: 'Град стрел', arrows: 3, cd: 8 }, staff: {} }; // сильный приём каждого оружия
 // near: какая постройка нужна рядом; out: сколько штук выходит
@@ -122,6 +122,9 @@ export const TROPHIES = [
   { f: 'won', n: 'Искра маяка', d: 'Силы возвращаются на 30% быстрее' }, { f: 'dragon', n: 'Чешуя дракона', d: 'Урон по тебе меньше на 10%' },
 ];
 export const trophy = f => f === 'won' ? S.won : !!S.flags[f];
+// Благословение круга камней действует до следующего рассвета
+export const BLESS = { dmg: { n: 'Сила', d: '+20% урона', c: '#ff9a5a' }, speed: { n: 'Ветер', d: 'бег быстрее на 15%', c: '#9df0c0' }, heal: { n: 'Жизнь', d: 'раны затягиваются сами', c: '#ff9ac0' } };
+export const bless = k => S.bless?.day === S.day && S.bless.k === k;
 export const maxHp = () => 100 + perk('hp') * 20 + bonus('hp') + (trophy('queen') ? 20 : 0);
 export const maxMp = () => 60 + perk('mana') * 25 + bonus('mana') + S.gear.staff * 15 + (trophy('necro') ? 30 : 0);
 export const give = (k, n = 1) => { S.inv[k] = (S.inv[k] || 0) + n; };

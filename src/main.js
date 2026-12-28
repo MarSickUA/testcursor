@@ -25,6 +25,7 @@ import { LH } from './zones/isle.js';
 import './zones/crypt.js';
 import './zones/ash.js';
 import './zones/cave.js';
+import { petArrive, updatePet } from './pet.js';
 import { intro, finale } from './story.js';
 
 const $ = s => document.querySelector(s), cv = $('#c'), DAY = 460; // секунд в сутках
@@ -88,7 +89,7 @@ G.sleep = () => { if (sleeping || boss()) return; if (mobs.some(m => m.aggro > 0
 const dev = /[?&]dev/.test(location.search); // для прогонов ботом: наружу всё внутреннее, без заставки
 const LOOK = { bloom: .55, thr: .95, vig: .32, sat: 1, rays: .5 }; // картинка по умолчанию; локация меняет её полем look: {bloom, vig, tint...}
 function show(z) { if (Z && Z !== z) { Z.leave?.(); Z.group.visible = false; } setZone(z); z.group.visible = true; setWater(z.outdoor ? z.terrain : null, z.water); setGrass(z.grass === 0 ? null : z.terrain || null, z.grass || 1); Object.assign(look, LOOK, z.look, { tint: look.tint.set(z.look?.tint || '#fff') }); if (z.cam) Object.assign(G.cam, z.cam); else if (G.cam.pitch > .8) { G.cam.pitch = .52; G.cam.dist = 10; } }
-function arrive(z, at) { if (cine) endCine(); clearMobs(); clearShots(); clearFx(); vfx.clear(); show(z); D.S.zone = z.id; z.field?.applyGone(); loadBuilds(); const s = Array.isArray(at) ? at : z.spawns[at] || z.spawns.start, p = G.player; p.place(s[0], s[1], s[2] ?? Math.PI); G.cam.yaw = (s[2] ?? Math.PI) + Math.PI; snapCam(); z.enter?.(at); ui.zone(z); ui.refresh(); }
+function arrive(z, at) { if (cine) endCine(); clearMobs(); clearShots(); clearFx(); vfx.clear(); show(z); D.S.zone = z.id; z.field?.applyGone(); loadBuilds(); const s = Array.isArray(at) ? at : z.spawns[at] || z.spawns.start, p = G.player; p.place(s[0], s[1], s[2] ?? Math.PI); G.cam.yaw = (s[2] ?? Math.PI) + Math.PI; snapCam(); z.enter?.(at); petArrive(); ui.zone(z); ui.refresh(); }
 // Перейти в локацию: id, точка появления (имя из spawns или [x,z,угол]). quiet: без заставки с названием
 G.travel = async (id, at = 'start', { quiet, then } = {}) => { if (G.busy) return; G.busy = true; G.releaseInput(); const z = zones[id]; await fadeTo(true); if (!z.built) { ui.loading(z.name); try { await buildZone(z, v => ui.loading(z.name, v)); await warm(z); } catch (e) { console.error(e); ui.loading(); G.busy = false; await fadeTo(false); ui.toast('Не загрузилось. Проверь связь и попробуй снова'); return; } ui.loading(); } arrive(z, at); then?.(); G.busy = false; persist(); await fadeTo(false); if (!quiet) ui.title(z.name, z.sub); };
 const warm = async z => { const v = z.group.visible; z.group.visible = true; R.compile(G.scene, G.camera); z.group.visible = v; };
@@ -126,7 +127,7 @@ function step(dt) {
   const eye = cine?.far ? cine : p, sun = cine?.far ? cine : G.cam;
   if (!ui.paused && !G.busy) {
     if (G.stop > 0) { G.stop -= dt; dt *= .06; } else if (G.slowmo > 0) { G.slowmo -= dt; dt *= .35; } time += dt; U.uTime.value = time; input(); if (!cine && (hitHeld || keys.KeyF || keys.KeyJ) && !document.body.classList.contains('placing')) p.attack();
-    p.update(dt, time); updateMobs(dt, time); updateShots(dt, time); updateBuilds(dt, time); clockwork(dt); Z.field?.update(dt, eye.x, eye.z); updateChests(dt); Z.update?.(dt, time); updateFx(dt); vfx.update(dt); if (Z.terrain) updateGrass(eye.x, eye.y, eye.z); if (tick % 120 === 0) Z.field?.regrow(G.clock, p.x, p.z);
+    p.update(dt, time); updateMobs(dt, time); updatePet(dt, time); updateShots(dt, time); updateBuilds(dt, time); clockwork(dt); Z.field?.update(dt, eye.x, eye.z); updateChests(dt); Z.update?.(dt, time); updateFx(dt); vfx.update(dt); if (Z.terrain) updateGrass(eye.x, eye.y, eye.z); if (tick % 120 === 0) Z.field?.regrow(G.clock, p.x, p.z);
     if ((saveT += dt) > 12) { saveT = 0; persist(); }
   }
   camera(dt); updateWeather(dt, time, Z, S.tod); updateSky(Z.sky, S.tod, sun.x, sun.y, sun.z, G.low ? Math.min(105, Z.far) : Z.far, Z.outdoor); updateWater(); const n = env.night; Object.assign(lampIdle, { x: p.x + Math.sin(p.rot) * .7, y: p.y + 2, z: p.z + Math.cos(p.rot) * .7, p: n * 7 }); updateLamps(dt, time, Z.outdoor || n ? [lampIdle, ...buildLamps(n)] : [lampIdle]); ui.frame(); if (tick % 4 === 0) ui.mini();
@@ -147,9 +148,9 @@ async function boot() {
   const saved = D.adopt(hot.save) || D.load(); window.claude?.hot?.snapshot?.(() => { persist(); return { save: D.S, play: !G.title }; });
   let k = 0; const step1 = p => p.then(v => { prog(.05 + ++k * .06); return v; }); await Promise.all([step1(need('weapons')), step1(need('items')), step1(need('town')), step1(needRig(D.S.hero))]);
   initSky(); initWeather(); initWater(); initGrass(); initLamps(); initFx(); vfx.init(); initPost(R); setZone(zones.isle); G.player = new Player(); G.player.rig.obj.visible = false; await buildZone(zones.isle, v => prog(.3 + v * .5)); show(zones.isle); await renderIcons(iconList(), icons); prog(.95);
-  ui.init(); G.applyQuality(); await warm(zones.isle); prog(1); const play = $('#play'), cont = !!(saved && D.S.pos); play.textContent = cont ? `Продолжить, день ${D.S.day}` : 'Играть'; $('#anew').hidden = !cont; $('#load').hidden = true; $('#menu').hidden = false;
+  ui.init(); G.applyQuality(); await warm(zones.isle); step(1 / 60); prog(1); const play = $('#play'), cont = !!(saved && D.S.pos); play.textContent = cont ? `Продолжить, день ${D.S.day}` : 'Играть'; $('#anew').hidden = !cont; $('#load').hidden = true; $('#menu').hidden = false;
   play.onclick = () => { initAudio(); sfx.craft(); cont ? G.fade(enter) : ui.heroes(() => G.fade(enter)); }; $('#anew').onclick = () => ui.confirmNew(() => { D.wipe(); initAudio(); ui.heroes(() => G.fade(enter)); }); $('#opts').onclick = () => ui.settings(); if (hot.play) await enter(); last = performance.now(); requestAnimationFrame(frame); G.ready = true;
 }
 if (dev) Object.assign(window, { intro, finale, G, D, MOBS, mobs, spawnMob, enter, THREE, zones, W: { heightAt, LH }, B: { startPlace, stopPlace, confirmPlace, placing }, vfx, env, look, zone: () => Z });
 boot().catch(e => { console.error(e); G.failed = true; $('#start p').textContent = 'Игра не запустилась: ' + e.message + '. Обнови страницу или открой её в свежем Chrome или Safari.'; $('#load').hidden = true; });
-if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.claude) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.claude) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(r => setTimeout(() => r.active?.postMessage('rest'), 2e4)).catch(() => {}); // через 20 секунд игры докачать остальные локации
