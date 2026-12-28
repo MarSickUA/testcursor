@@ -13,6 +13,6 @@ module.exports = p => p.evaluate(() => {
       while (m.hp > 0 && t < tmax) { BOT.modal(); st.add(m.st); if (god) S.hp = Math.max(S.hp, 60); S.st = Math.max(S.st, 40); S.mp = Math.max(S.mp, 45); S.inv.arrow = Math.max(S.inv.arrow || 0, 20); const d = Math.hypot(m.x - p.x, m.z - p.z) || 1, a = Math.atan2(m.x - p.x, m.z - p.z); G.move.a = d > want ? a : a + Math.PI; const h = S.hp; if (d > want + 1.2) { p.x += Math.sin(a) * 5 / 30; p.z += Math.cos(a) * 5 / 30; } p.attack(); if (skill && Math.random() < .02) p.skill(); G.step(1 / 30); if (S.hp < h - 1) { dmg += h - S.hp; hits++; } t += 1 / 30; }
       return `${k.padEnd(11)} ${w.padEnd(6)} ${m.hp <= 0 ? 'убит за ' + t.toFixed(1) + 'с' : 'ЖИВ ' + Math.round(m.hp) + '/' + Math.round(m.max)}  урон по герою ${Math.round(dmg)} (${hits})  ${[...st].join(',')}`; },
     use() { const it = G.player.interact(); it?.f(); return it?.t; },
-    say() { const L = []; for (let i = 0; i < 12 && !$('#modal').hidden; i++) { L.push($('#modal p')?.textContent); const b = $('#modal [data-n]') || $('#modal [data-x]') || $('#modal .go') || $('#modal button'); b.click(); } return L; },
+    say() { const L = []; for (let i = 0; i < 60 && !$('#modal').hidden; i++) { const t = $('#modal p')?.textContent; if (t !== L.at(-1)) L.push(t); const b = $('#modal [data-n]') || $('#modal [data-x]') || $('#modal .go') || $('#modal button'); b.click(); } return L; },
   };
 });
