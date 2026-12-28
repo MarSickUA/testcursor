@@ -43,7 +43,7 @@ const GLOW = [[[-5.2, -6.1, 1.1, 3, '#ff7a2a'], [-6.05, -7.55, 4.2, .9, '#9aa0ac
   [[3.8, 12.1, 2.1, 2.6, WARM], [-1, 17.1, 2.1, 2.6, WARM]]];
 const LIGHT = [[[...FIRE, 1.4, '#ffa24a', 30, 16, .12, 1], [-5, -5.8, 1.6, '#ff7a30', 14, 8, .2, 1], [-9.6, -3.7, 2.4, WARM, 14, 10, .05]], [[7.6, 1.4, 2, WARM, 9, 8, .05]], [[5.2, -5, 2.2, WARM, 14, 10, .05], [-7, 3.8, 2, WARM, 11, 9, .04], [7.2, 1.4, 2.2, WARM, 12, 9, .04], [3.2, -10.6, 1.8, WARM, 8, 8, .04]], [[3.6, 12.2, 2.2, WARM, 14, 10, .05], [-.8, 17.2, 2.2, WARM, 14, 10, .05]]];
 
-let isle, stage = -1, crowd, npcs = [], castKey = '', making = 0, boat, ship, air, cloth, marks, solid = [], cols = [], lamps = [], line, bob, fox, dummy, t1 = 0, t2 = 0, chat = 6, bub, bubN = null, bubT = 0;
+let isle, stage = -1, star, crowd, npcs = [], castKey = '', making = 0, boat, ship, air, cloth, marks, solid = [], cols = [], lamps = [], line, bob, fox, dummy, t1 = 0, t2 = 0, chat = 6, bub, bubN = null, bubT = 0;
 // Построить лагерь нужного вида заново: всё неподвижное уходит в одну сетку
 function raise(s) {
   stage = s; const z = isle, T = z.terrain, B = new Batch(400), B2 = new Batch(400), y = (x, q) => T.heightAt(CAMP.x + x, CAMP.z + q), use = L => L.filter((_, i) => i === 0 || (s ? i === 2 || i === 3 && s > 1 : i === 1)).flat(); for (const o of [...solid, cloth, air]) if (o) { o.removeFromParent(); o.geometry.dispose(); } for (const c of cols) z.colliders.remove(c); for (const l of lamps) z.lamps.splice(z.lamps.indexOf(l), 1);
@@ -55,7 +55,7 @@ function raise(s) {
 }
 export async function buildCamp(z) {
   isle = z; const T = z.terrain; let q = CAMP.z + 8; while (T.heightAt(CAMP.x + 2, q) > .55 && q < 135) q += .25; Object.assign(DOCK, { x: CAMP.x + 2, z: q + 3.3 }); DOCK.end = [DOCK.x, DOCK.z + 3]; z.spawns.boat = [DOCK.x, DOCK.z + 1.5, PI]; z.spawns.camp = [CAMP.x - 1, CAMP.z + 5, PI];
-  boat = propMesh('boat'); boat.scale.setScalar(1.7); boat.position.set(DOCK.x + 2.3, .05, DOCK.z + 2.6); ship = propMesh('ship'); ship.castShadow = false; ship.position.set(DOCK.x + 15, -.6, DOCK.z + 13); z.group.add(boat, ship); folk.spot = { x: DOCK.x + .5, z: DOCK.z - 1.7 }; folk.fox = { x: FOXHOLE[0], z: FOXHOLE[1] }; raise(now()); // дома на месте сразу, жители подойдут, когда начнётся игра
+  boat = propMesh('boat'); boat.scale.setScalar(1.7); boat.position.set(DOCK.x + 2.3, .05, DOCK.z + 2.6); ship = propMesh('ship'); ship.castShadow = false; ship.position.set(DOCK.x + 15, -.6, DOCK.z + 13); z.group.add(boat, ship); folk.spot = { x: DOCK.x + .5, z: DOCK.z - 1.7 }; folk.fox = { x: FOXHOLE[0], z: FOXHOLE[1] }; folk.mast = { x: CAMP.x + MAST[0], y: CAMP.h + 8.45, z: CAMP.z + MAST[1] }; raise(now()); // дома на месте сразу, жители подойдут, когда начнётся игра
 }
 
 // ---------- жители. rig, tex: кто и в какой палитре; alt: подмена, если таким же ходит сам герой; st: с какой стадии живёт в лагере
@@ -137,12 +137,19 @@ function bubble(dt, p) {
   if ((chat -= dt) > 0 || fish.on || mobs.some(m => m.aggro > 0 && m.D.dmg)) return; const L = npcs.filter(n => { const d = dist2(n.x, n.z, p.x, p.z); return d > 2.8 && d < 10 && n.w.idle; }); chat = 2; if (!L.length) return; bubN = pick(L); bub.textContent = pick(bubN.w.idle); bub.classList.add('on'); bubT = 1.6 + bub.textContent.length * .055; sfx.talk(bubN.w.n);
 }
 
-let tick = 0; export const campParts = () => [...solid, cloth, air, boat, ship, crowd?.mesh, marks, line, bob, fox?.R.obj].filter(Boolean); // всё, что лагерь рисует (для замеров)
+// Звезда, которую Гвин собирает для мачты
+function starry(dt, time, n) {
+  if (!S.flags.star) { if (star) star.visible = star.lamp.p = 0; return; } const { x, y, z } = folk.mast; if (!star) { star = new THREE.Mesh(made('star'), mat({ rim: 1.4, glow: 1.5 })); star.position.set(x, y, z); star.lamp = { x, y: y - .8, z, c: '#ffd98a', p: 0, r: 17, fl: .04 }; isle.group.add(star); isle.lamps.push(star.lamp); }
+  star.visible = true; star.lamp.p = 34 * n; star.rotation.y = Math.atan2(G.camera.position.x - x, G.camera.position.z - z) + Math.sin(time * .7) * .55; star.scale.setScalar(1.35 + Math.sin(time * 2.1) * .06); // всегда лицом к смотрящему, чуть покачивается
+  if (Math.random() < dt * (2 + n * 7)) spark(x + rand(-.5, .5), y + rand(-.5, .5), z + rand(-.3, .3), '#ffe9a0', { v: .15, up: -.25, s: .3, l: 1.1 });
+}
+
+let tick = 0; export const campParts = () => [...solid, cloth, air, boat, ship, star, crowd?.mesh, marks, line, bob, fox?.R.obj].filter(Boolean); // всё, что лагерь рисует (для замеров)
 export const campCrowd = () => crowd;
 export function updateCamp(dt, time) {
   const p = G.player, title = G.title || !p, d = title ? 999 : dist2(p.x, p.z, CAMP.x, CAMP.z), n = env.night, near = d < 50; tick++; air.material.uniforms.uN.value = clamp((n - .12) / .4); if (tick % 12 === 0) for (const l of lamps) if (!l.on) l.off = n < .22;
   boat.position.y = Math.sin(time * 1.1) * .07 + .02; boat.rotation.set(Math.sin(time * .9) * .04, .25, Math.sin(time * 1.3) * .05); if (ship.visible) { ship.position.y = -.62 + Math.sin(time * .7) * .09; ship.rotation.set(Math.sin(time * .6) * .015, -.75, Math.sin(time * .8) * .03); } if (near) vfx.burn(CAMP.x + FIRE[0], CAMP.h + .24, CAMP.z + FIRE[1], 1, { dt });
-  if (crowd) { crowd.mesh.visible = near; marks.visible = near; line.visible = bob.visible = false; } if (title) { if (fox) fox.R.obj.visible = false; return; } updateSide(dt, time); if ((t1 -= dt) < 0) { t1 = .4; if (now() !== stage && d > 42) raise(now()); cast(); for (const q of npcs) q.mk = ['', 'new', 'ready'].indexOf(mark(q.w.n)); if (d < 42) doll(); } if (!crowd) return; foxy(dt, p); if (!near) { if (bubN) { bub.classList.remove('on'); bubN = null; } return; }
+  if (crowd) { crowd.mesh.visible = near; marks.visible = near; line.visible = bob.visible = false; } if (title) { if (fox) fox.R.obj.visible = false; return; } updateSide(dt, time); if ((t1 -= dt) < 0) { t1 = .4; if (now() !== stage && d > 42) raise(now()); cast(); for (const q of npcs) q.mk = ['', 'new', 'ready'].indexOf(mark(q.w.n)); if (d < 42) doll(); } if (near) starry(dt, time, n); if (!crowd) return; foxy(dt, p); if (!near) { if (bubN) { bub.classList.remove('on'); bubN = null; } return; }
   const c = G.camera.position, M = marks.geometry, mp = M.attributes.position, mk = M.attributes.k; let k = 0, full = 0; npcs.forEach((q, i) => {
     const w = q.w, h = dist2(q.x, q.z, p.x, p.z), e = Math.hypot(c.x - q.x, c.y - (q.y || 2) - 1, c.z - q.z), l = e < (q.l === 0 ? 10 : 8.7) && full < 2 ? (full++, 0) : e < (q.l === 1 ? 20 : 17.5) ? 1 : 2; q.l = l; live(q, dt, p, h); q.lag += dt; if (l < 2 || (tick + i) % 3 === 0) { q.R.update(q.lag); q.lag = 0; } if (w.work) work(q, dt, time, h); crowd.lod(i, l, w.work !== 'fish' || q.on);
     if (h < .62 && h > .01 && !p.dead && !fish.on) { p.x += (p.x - q.x) / h * (.62 - h); p.z += (p.z - q.z) / h * (.62 - h); } if (q.mk > 0) { mp.setXYZ(k, q.x, q.y + q.h + .48, q.z); mk.setX(k++, q.mk); }

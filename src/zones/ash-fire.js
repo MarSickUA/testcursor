@@ -20,15 +20,15 @@ function initFlames() {
     }` })); fm.frustumCulled = false; fm.renderOrder = 5; G.scene.add(fm);
 }
 // Язык огня из точки со скоростью v: размер s0 → s1, живёт l секунд, smoke: сколько копоти в конце
-export function flame(x, y, z, vx = 0, vy = .6, vz = 0, s0 = .25, s1 = .7, l = .55, smoke = .5) { if (!fm) initFlames(); const i = fi * 4; fA[0].array.set([x, y, z, U.uTime.value], i); fA[1].array.set([vx, vy, vz, l * rand(.8, 1.2)], i); fA[2].array.set([s0, s1 * rand(.8, 1.2), Math.random(), smoke], i); for (const a of fA) a.needsUpdate = true; fi = (fi + 1) % MAXF; }
+export function flame(x, y, z, vx = 0, vy = .6, vz = 0, s0 = .25, s1 = .7, l = .55, smoke = .5) { if (!fm) initFlames(); fm.visible = true; const i = fi * 4; fA[0].array.set([x, y, z, U.uTime.value], i); fA[1].array.set([vx, vy, vz, l * rand(.8, 1.2)], i); fA[2].array.set([s0, s1 * rand(.8, 1.2), Math.random(), smoke], i); for (const a of fA) a.needsUpdate = true; fi = (fi + 1) % MAXF; }
 // Столько языков в секунду, сколько просят: на слабом телефоне вдвое меньше, но крупнее
 export function flames(dt, perSec, f) { let n = dt * perSec * (G.low ? .5 : 1); n = Math.floor(n) + (Math.random() < n % 1); while (n-- > 0) f(G.low ? 1.35 : 1); }
 
 // ---------- раскалённые камни: снаряды дракона и метеоры, все одним вызовом. Хозяин двигает {x, y, z, s}, dead: пора убрать
-const MAXR = 40, rocks = [], falling = []; let rm; const _e = new THREE.Euler();
+const MAXR = 40, rocks = [], falling = []; let rm, warming = false; const _e = new THREE.Euler();
+function initRocks() { rm = new THREE.InstancedMesh(merge([part(geo.ico(1, 2), '#2b171a', [0, 0, 0], [0, 0, 0], [1, .9, 1.1], { top: '#5e3a34', jit: .55, flat: true, seed: 5 })]), veins(mat({ rim: 2.2 }), .34, .2, 2.2), MAXR); rm.frustumCulled = false; rm.count = 0; G.scene.add(rm); }
 export function rock(s) {
-  if (!rm) { rm = new THREE.InstancedMesh(merge([part(geo.ico(1, 2), '#2b171a', [0, 0, 0], [0, 0, 0], [1, .9, 1.1], { top: '#5e3a34', jit: .55, flat: true, seed: 5 })]), veins(mat({ rim: 2.2 }), .34, .2, 2.2), MAXR); rm.frustumCulled = false; rm.count = 0; G.scene.add(rm); }
-  if (rocks.length >= MAXR) rocks.shift(); const o = { x: 0, y: -99, z: 0, s, r: rand(6), dead: false }; rocks.push(o); return o;
+  if (!rm) initRocks(); if (rocks.length >= MAXR) rocks.shift(); const o = { x: 0, y: -99, z: 0, s, r: rand(6), dead: false }; rocks.push(o); return o;
 }
 // Вид огненного шара для снаряда из shoot(): камень с хвостом пламени, при ударе вспышка
 export function fireball(s, size = .34) {
@@ -38,7 +38,7 @@ export function fireball(s, size = .34) {
 export function meteor(x, z, T, size = .85) { falling.push({ x, z, y: heightAt(x, z), t: 0, T, q: rock(size), a: rand(-.5, .5) }); }
 function updateRocks(dt) {
   for (let i = falling.length - 1; i >= 0; i--) { const f = falling[i], k = 1 - Math.min(1, (f.t += dt) / f.T), q = f.q; q.x = f.x + (9 + f.a * 6) * k; q.y = f.y + 26 * k; q.z = f.z - (7 - f.a * 6) * k; flames(dt, 60, m => flame(q.x + rand(-.3, .3), q.y + rand(-.3, .3), q.z + rand(-.3, .3), 1.5, 3, -1.2, q.s * 1.5 * m, .5, .5, .85)); if (!k) { q.dead = true; falling.splice(i, 1); } }
-  if (!rm) return; let n = 0; for (let i = rocks.length - 1; i >= 0; i--) if (rocks[i].dead) rocks.splice(i, 1); for (const o of rocks) { o.r += dt * 7; rm.setMatrixAt(n++, _m.compose(_p.set(o.x, o.y, o.z), _q.setFromEuler(_e.set(o.r, o.r * .7, 0)), _s.setScalar(o.s))); } rm.count = n; rm.visible = n > 0; if (n) rm.instanceMatrix.needsUpdate = true;
+  if (!rm) return; let n = 0; for (let i = rocks.length - 1; i >= 0; i--) if (rocks[i].dead) rocks.splice(i, 1); for (const o of rocks) { o.r += dt * 7; rm.setMatrixAt(n++, _m.compose(_p.set(o.x, o.y, o.z), _q.setFromEuler(_e.set(o.r, o.r * .7, 0)), _s.setScalar(o.s))); } rm.count = n; rm.visible = n > 0 || warming; if (n) rm.instanceMatrix.needsUpdate = true;
 }
 
 // ---------- лужи огня: до 48 разом одним вызовом. dmg > 0 обжигает героя
@@ -57,9 +57,9 @@ export function puddle(x, z, r = 1.5, t = 3, dmg = 0, src) {
 }
 
 // ---------- предупреждения на земле: 'cone' (направление a, половина раствора w рад, длина r), 'strip' (полоса длиной r, полуширина w), 'ring' (кольцо от w до r)
-const KINDS = { cone: 0, strip: 1, ring: 2 }, signs = [], signG = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
-export function sign(kind, x, z, { a = 0, w = .5, r = 8, t = 1, c = '#ff3b30', y } = {}) {
-  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, defines: { K: KINDS[kind] }, uniforms: { t: { value: 0 }, w: { value: w }, r: { value: r }, c: { value: new THREE.Color(c) } }, vertexShader: 'varying vec2 u;uniform float r;void main(){u=position.xz*r;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+// Образец каждого вида живёт всю игру: материал с него копируется, поэтому шейдер собирается один раз, а не при каждом приёме
+const KINDS = ['cone', 'strip', 'ring'], signs = [], signG = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), proto = {};
+const signMat = kind => proto[kind] ??= new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, defines: { K: KINDS.indexOf(kind) }, uniforms: { t: { value: 0 }, w: { value: .5 }, r: { value: 8 }, c: { value: new THREE.Color() } }, vertexShader: 'varying vec2 u;uniform float r;void main(){u=position.xz*r;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `varying vec2 u;uniform float t,w,r;uniform vec3 c;void main(){ float d=length(u),f,e;
       #if K==0
       float an=abs(atan(u.x,u.y)); if(an>w||d>r)discard; e=min(r-d,sin(w-an)*d); f=d/r;
@@ -71,13 +71,20 @@ export function sign(kind, x, z, { a = 0, w = .5, r = 8, t = 1, c = '#ff3b30', y
       float s=.14*step(.5,fract(f*r*.4-t*3.)); gl_FragColor=vec4(c,.15+s+smoothstep(.32,.12,e)*.6+step(f,t)*.26);
       #include <colorspace_fragment>
     }` });
+export function sign(kind, x, z, { a = 0, w = .5, r = 8, t = 1, c = '#ff3b30', y } = {}) {
+  const m = signMat(kind).clone(), u = m.uniforms; u.w.value = w; u.r.value = r; u.c.value.set(c);
   const o = new THREE.Mesh(signG, m); o.position.set(x, (y ?? heightAt(x, z)) + .14, z); o.rotation.y = a; o.scale.setScalar(r); o.renderOrder = 3; G.scene.add(o); const q = { o, t: 0, T: t, turn(a) { o.rotation.y = a; }, stop() { q.t = 1e9; } }; signs.push(q); return q;
 }
 
 export function updateFire(dt) {
   updateRocks(dt);
   for (let i = signs.length - 1; i >= 0; i--) { const s = signs[i]; s.t += dt; s.o.material.uniforms.t.value = Math.min(1, s.t / s.T); if (s.t >= s.T) { G.scene.remove(s.o); s.o.material.dispose(); signs.splice(i, 1); } }
-  if (!pm) return; const a = pm.geometry.attributes.k; let n = 0; for (let i = pud.length - 1; i >= 0; i--) if ((pud[i].t += dt) >= pud[i].T) pud.splice(i, 1); for (const o of pud) { pm.setMatrixAt(n, o.m); a.setX(n++, o.t / o.T); } pm.count = n; pm.visible = n > 0; if (n) pm.instanceMatrix.needsUpdate = a.needsUpdate = true;
+  if (!pm) return; const a = pm.geometry.attributes.k; let n = 0; for (let i = pud.length - 1; i >= 0; i--) if ((pud[i].t += dt) >= pud[i].T) pud.splice(i, 1); for (const o of pud) { pm.setMatrixAt(n, o.m); a.setX(n++, o.t / o.T); } pm.count = n; pm.visible = n > 0 || warming; if (n) pm.instanceMatrix.needsUpdate = a.needsUpdate = true;
+}
+// Прогрев: на один кадр под затемнением все слои огня «видимы» пустыми, чтобы шейдеры собрались не посреди боя
+let W = null; export function warmFire(on) {
+  warming = on; if (on) { if (!fm) initFlames(); if (!pm) initPuddles(); if (!rm) initRocks(); W ??= KINDS.map(k => { const o = new THREE.Mesh(signG, signMat(k)); o.position.y = -99; o.frustumCulled = false; G.scene.add(o); return o; }); }
+  for (const o of W || []) o.visible = on; if (fm) fm.visible = pm.visible = rm.visible = on;
 }
 export const clearSigns = () => { for (const s of signs) s.stop(); };
-export function clearFire() { pud.length = 0; if (pm) pm.visible = false; clearSigns(); rocks.length = falling.length = 0; updateFire(0); if (fA) { fA[0].array.fill(-99); fA[0].needsUpdate = true; } }
+export function clearFire() { pud.length = 0; if (pm) pm.visible = false; clearSigns(); rocks.length = falling.length = 0; updateFire(0); if (fA) { fA[0].array.fill(-99); fA[0].needsUpdate = true; fm.visible = false; } }

@@ -2,6 +2,7 @@
 import { THREE, G, U, FOG, clamp, damp, lerp, smooth, rng, rand } from './core.js';
 import { OUT } from './nature-mat.js';
 import { env } from './sky.js';
+import { view } from './nature-view.js';
 import { sfx } from './audio.js';
 
 // rain, cloud, fog, wet: 0..1, читают небо, земля, вода, живность и звук; wind: сила ветра, 1 = обычный. force: 'clear' | 'cloudy' | 'rain' | 'fog' | 'storm' | null (для проверок)
@@ -37,7 +38,7 @@ function shape() {
 const tgt = {};
 // Каждый кадр, до updateSky. zone.outdoor === false: под крышей погоды нет
 export function updateWeather(dt, time, zone, tod) {
-  const out = !!zone.outdoor, ash = zone.id === 'ash', snap = last !== zone.id || G.title && time < 1; last = zone.id; const k = env.kind = !out ? 'none' : env.force || (G.title || ash ? 'clear' : plan(G.clock, tod)), K = KIND[k] || KIND.clear; Object.assign(tgt, K); if (!out) Object.assign(tgt, { cloud: 0, rain: 0, fog: 0, wind: 0 }); else if (ash) Object.assign(tgt, { cloud: .25, rain: 0, fog: K.fog, wind: 1.2 });
+  view.zone = zone; const out = !!zone.outdoor, ash = zone.id === 'ash', snap = last !== zone.id || G.title && time < 1; last = zone.id; const k = env.kind = !out ? 'none' : env.force || (G.title || ash ? 'clear' : plan(G.clock, tod)), K = KIND[k] || KIND.clear; Object.assign(tgt, K); if (!out) Object.assign(tgt, { cloud: 0, rain: 0, fog: 0, wind: 0 }); else if (ash) Object.assign(tgt, { cloud: .25, rain: 0, fog: K.fog, wind: 1.2 });
   const sp = env.force ? 1.1 : .16, was = env.rain, to = (n, v, q = sp) => { env[n] = snap ? v : Math.abs(env[n] - v) < .003 ? v : damp(env[n], v, q, dt); }; to('cloud', tgt.cloud); to('fog', tgt.fog, sp * .8); to('rain', env.cloud > .5 || !tgt.rain ? tgt.rain : 0); to('wind', tgt.wind + (out ? Math.sin(time * .13) * .12 + Math.sin(time * .31 + 2) * .08 : 0), 1);
   env.wet = !out || ash ? 0 : snap ? (tgt.rain > .3 ? 1 : 0) : clamp(env.wet + dt * (env.rain > .1 ? env.rain * (env.force ? 1 : .1) : env.force ? -.6 : -.016)); U.uWet.value = env.wet; U.uRain.value = env.rain; U.uWind.value = out ? env.wind : .4; const cs = U.uCs.value; cs.x -= dt * 2.6 * env.wind; cs.y -= dt * 1.3 * env.wind;
   // радуга: дождь только что кончился, а солнце уже светит
