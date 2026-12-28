@@ -67,7 +67,7 @@ export const mid = m => m.y + m.alt + m.D.h * (m.elite ? .6 : .5);
 export function hitMob(m, dmg, dx = 0, dz = 0, crit = false, { el, kb = 1, quiet } = {}) {
   if (m.hp <= 0 || m.st === 'rise' && m.t < .35 || m.immune) return 0; const D = m.D; let mul = (el && D.weak?.[el]) || 1; if (el && D.res?.[el]) mul *= D.res[el]; if (el === 'light' && D.und) mul *= 2; dmg *= mul;
   if (D.guard && !quiet && m.st !== 'wind' && m.st !== 'stun' && !el && Math.random() < D.guard && Math.abs(angDiff(m.rot, Math.atan2(-dx, -dz))) < 1.1) { m.R.shot('Melee_Block_Hit', { speed: 1.4 }); text(m.x, mid(m) + .8, m.z, 'Блок', 'block'); sfx.mine(); spark(m.x - dx * .5, mid(m), m.z - dz * .5, '#ffe9b0', { n: 8, v: 3, s: .16, l: .3 }); m.kx += dx * 3; m.kz += dz * 3; wake(m); return 0; }
-  m.hp -= dmg; m.shown = 5; wake(m); if (m.R) m.R.hit(quiet ? '#ff9a4a' : '#fff', quiet ? .05 : .1); else m.flash = .12; const k = (D.boss ? .25 : D.heavy ? .8 : m.elite ? 2.5 : 5.5) * kb; m.kx += dx * k; m.kz += dz * k;
+  m.hp -= dmg; m.shown = 5; wake(m); if (m.R) m.R.hit(quiet ? '#ff9a4a' : '#fff', quiet ? .05 : .1, D.boss ? .26 : .55); else m.flash = .12; const k = (D.boss ? .25 : D.heavy ? .8 : m.elite ? 2.5 : 5.5) * kb; m.kx += dx * k; m.kz += dz * k;
   text(m.x, mid(m) + D.h * .45 + .2, m.z, Math.max(1, Math.round(dmg)), quiet ? 'dot' : (crit ? 'crit' : '') + (el ? ' ' + el : '')); if (!quiet) { burst(m.x, mid(m), m.z, D.fx, crit ? 12 : 7, 4); crit ? sfx.crit() : sfx.hit(); if (!D.boss && !D.heavy && m.st !== 'stun') { if (m.st === 'wind' && Math.random() < (crit ? .9 : .45)) { m.st = 'chase'; m.cd = Math.max(m.cd, .5); } if (m.R && m.st !== 'wind' && m.st !== 'hit') m.R.shot(pick(D.c.hit), { speed: 1.5, fade: .04, upper: !!D.c.hit[0].startsWith('Hit_') && m.R.M.lib === 'anim' }); } }
   if (m.hp <= 0) die(m, dx, dz); return dmg;
 }
@@ -150,7 +150,7 @@ function animRig(m, dt, d) {
 }
 function animProc(m, dt, time) {
   const { M, D } = m, g = M.g; m.y = damp(m.y, heightAt(m.x, m.z), 14, dt); g.position.set(m.x, m.y, m.z); g.rotation.y = m.rot; g.scale.setScalar(m.grow * m.sc); m.ph += dt * (2 + m.v * 2.2); const w = m.st === 'wind' ? clamp(m.t / (m.w || D.wind)) : 0, h = m.st === 'hit' ? Math.sin(clamp(m.t / .3) * Math.PI) : 0;
-  const base = D.em || (m.k === 'wisp' ? ['#5a35c4', .5] : ['#000', 0]); if (m.flash > 0) { M.m.emissive.set('#fff'); M.m.emissiveIntensity = .85; } else if (w > 0) { M.m.emissive.set('#ff2a1a'); M.m.emissiveIntensity = w * .55; } else if (m.frozen > 0 || m.stf.ice > 0) { M.m.emissive.set('#3aa0e0'); M.m.emissiveIntensity = .5; } else { M.m.emissive.set(base[0]); M.m.emissiveIntensity = base[1]; }
+  const base = D.em || (m.k === 'wisp' ? ['#5a35c4', .5] : ['#000', 0]); if (m.flash > 0) { M.m.emissive.set('#fff'); M.m.emissiveIntensity = (D.boss ? .24 : .5) * clamp(m.flash / .06); } else if (w > 0) { M.m.emissive.set('#ff2a1a'); M.m.emissiveIntensity = w * .55; } else if (m.frozen > 0 || m.stf.ice > 0) { M.m.emissive.set('#3aa0e0'); M.m.emissiveIntensity = .5; } else { M.m.emissive.set(base[0]); M.m.emissiveIntensity = base[1]; }
   if (D.anim) D.anim(m, dt, time, w, h); else if (D.proc === 'wisp') { M.b.position.y = 1.3 + Math.sin(time * 2 + m.ph * .1) * .18; M.spin.rotation.y += dt * (2 + w * 14); M.b.scale.setScalar(1 + w * .25); } else { const hop = m.v ? Math.abs(Math.sin(m.ph * .8)) : 0, s = 1 + Math.sin(m.ph * 1.2) * .05 - w * .3 + h * .25 + hop * .16; M.b.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s)); M.b.position.y = hop * .45 + h * .5; }
 }
 // ---------- полоски здоровья одним вызовом

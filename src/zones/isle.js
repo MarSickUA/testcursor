@@ -11,6 +11,7 @@ import { S, STAGES, QUESTS } from '../data.js';
 import { mobs, spawnMob, boss, count } from '../mobs.js';
 import { builds } from '../builds.js';
 import { env } from '../sky.js';
+import { bloody, bloodSpawn, updateBlood } from '../blood.js';
 import { spark, quake, buzz } from '../fx.js';
 import { sfx } from '../audio.js';
 import { CAMP, DOCK, buildCamp, campInteract, updateCamp, enterCamp } from '../camp.js';
@@ -49,7 +50,7 @@ const mask = (x, z, h, sl) => smooth(1.5, 2, h) * smooth(.7, .45, sl) * smooth(1
 
 let T, F, lh, spawnT = 0, nightN = 0; const spawnPt = { x: 6, z: 90 };
 export const isle = defZone({
-  id: 'isle', name: 'Остров маяка', sub: 'Дом, который надо вернуть', outdoor: true, sky: 'isle', far: 150, spawns: { start: [6, 90, Math.PI] }, places: {},
+  id: 'isle', name: 'Остров маяка', sub: 'Дом, который надо вернуть', outdoor: true, get sky() { return bloody() ? 'blood' : 'isle'; }, far: 150, spawns: { start: [6, 90, Math.PI] }, places: {},
   heightAt(x, z) { const h = T.heightAt(x, z), k = DOCK; const c = Math.cos(k.a), s = Math.sin(k.a), dx = x - k.x, dz = z - k.z, lx = dx * c - dz * s, lz = dx * s + dz * c; return Math.abs(lx) < k.hx && Math.abs(lz) < k.hz && h < k.y ? k.y : h; },
   async build(progress) {
     await Promise.all([need('grave'), needRig('wolf', 'deer', 'stag', 'fox', 'minion', 'skelrogue', 'bonegolem')]); progress(.1);
@@ -93,7 +94,7 @@ export const isle = defZone({
   },
   enter() { spawnT = 1; enterCamp(); if (S.stage === 3 && !S.won) setTimeout(() => Z === isle && G.summon(), 4000); },
   update(dt, time) {
-    const u = lh.userData, lit = G.title || S.stage >= 3, p = G.player, n = env.night; u.scaf.visible = !G.title && S.stage < 1; u.gear.visible = G.title || S.stage >= 2; u.gear.rotation.y += dt * .8; u.lamp.material.color.set(lit ? '#fff0b8' : '#3a3a4a').multiplyScalar(lit ? 3 : 1); u.lamp.rotation.y += dt; u.beam.visible = lit; u.beam.rotation.y += dt * .45; u.bm.uniforms.uA.value = .1 + n * .4; if (lit && Math.random() < dt * 14) spark(LH.x, lh.position.y + 14.5, LH.z, '#ffdf90', { v: .5, up: .3, s: 2.6, l: .6 }); updateCamp(dt, time); updateLife(dt, time, p); updatePlaces(dt, time); if (G.title) return; updateDen();
+    const u = lh.userData, lit = G.title || S.stage >= 3, p = G.player, n = env.night; u.scaf.visible = !G.title && S.stage < 1; u.gear.visible = G.title || S.stage >= 2; u.gear.rotation.y += dt * .8; u.lamp.material.color.set(lit ? '#fff0b8' : '#3a3a4a').multiplyScalar(lit ? 3 : 1); u.lamp.rotation.y += dt; u.beam.visible = lit; u.beam.rotation.y += dt * .45; u.bm.uniforms.uA.value = .1 + n * .4; if (lit && Math.random() < dt * 14) spark(LH.x, lh.position.y + 14.5, LH.z, '#ffdf90', { v: .5, up: .3, s: 2.6, l: .6 }); updateCamp(dt, time); updateLife(dt, time, p); updatePlaces(dt, time); if (G.title) return; updateDen(); updateBlood();
     if (dist2(p.x, p.z, LH.x, LH.z) < 22) S.seenLight = true;
     const near = (R, y0, y1) => { const x = p.x + rand(-R, R), z = p.z + rand(-R, R), h = T.heightAt(x, z); return [x, h + rand(y0, y1), z, h]; };
     if (dist2(p.x, p.z, GROVE.x, GROVE.z) < 36 && Math.random() < dt * 14) { const [x, y, z] = near(10, .3, 2); spark(x, y, z, '#b48cff', { v: .3, up: .4, s: .2, l: 2.2 }); } else if (Math.random() < dt * (n > .5 ? 9 : 3)) { const [x, y, z, h] = near(11, .4, 1.8); if (h > 1) spark(x, y, z, n > .5 ? '#d8ff7a' : '#fff3c0', { v: .5, up: .2, s: n > .5 ? .2 : .1, l: 2.6 }); }
@@ -105,6 +106,7 @@ export const isle = defZone({
     const pl = G.player; spawnT -= dt; if (spawnT > 0 || boss()) return; spawnT = 1.4; const night = env.night > .8, safe = dist2(pl.x, pl.z, CAMP.x, CAMP.z) < 20;
     const spot = (a, b, f) => { for (let i = 0; i < 14; i++) { const an = rand(6.28), d = rand(a, b), x = pl.x + Math.cos(an) * d, z = pl.z + Math.sin(an) * d, h = T.heightAt(x, z); if (h > 1 && h < 14 && dist2(x, z, LH.x, LH.z) > 14 && dist2(x, z, CAMP.x, CAMP.z) > 22 && !builds.some(q => dist2(q.d.x, q.d.z, x, z) < 5) && (!f || f(x, z, h))) return [x, z]; } };
     const put = (k, max, a, b, f, o) => { if (count(k) >= max) return; const s = spot(a, b, f); return s && spawnMob(k, ...s, o); }, yard = (x, z) => dist2(x, z, YARD.x, YARD.z) < 26, wood = (x, z) => forestAt(x, z) > .5;
+    if (night && bloody()) { spawnT = bloodSpawn(put); return; }
     if (night) { const quota = 3 + S.day * 2; if (!safe && nightN < quota && count('shade') + count('minion') < Math.min(6, 1 + S.day)) { const sk = S.day > 1 && Math.random() < .4, m = sk ? put('minion', 4, 9, 16, null, { rise: true }) : put('shade', 6, 17, 25); if (m) { nightN++; spawnT = Math.max(3, 9 - S.day); if (!sk) spark(m.x, m.y + 1, m.z, '#8a5cff', { n: 16, v: 2, s: .5 }); } } } else nightN = 0;
     if (dist2(pl.x, pl.z, YARD.x, YARD.z) < 20) { const m = put(Math.random() < .25 && S.day > 1 ? 'skelrogue' : 'minion', night ? 4 : 2, 7, 13, yard, { rise: true }); if (m) spawnT = 4; }
     put('slime', 4, 26, 42, (x, z, h) => h < 6); if (!night) { put('deer', 3, 28, 46, wood); put('stag', 1, 30, 46, wood); put('fox', 1, 28, 44); } if (S.day > 1 || S.gear.sword) put('wolf', S.day > 3 ? 4 : 2, 30, 46, wood, { elite: S.day > 3 && Math.random() < .12 });

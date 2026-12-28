@@ -1,4 +1,5 @@
 // Прогон игры без экрана: node tools/shot.js <сценарий.js> [порт] [ширина] [высота]. Картинки падают в папку OUT (или рядом со сценарием).
+// LOW=1: снимать как на слабом телефоне.
 // Время в игре идёт только внутри sim(). Сценарий: module.exports = async ({ p, snap, sim, travel }) => { await p.evaluate(() => enter()); await sim(1); await snap('start'); }
 const {chromium}=require('playwright');
 (async()=>{const [,,file,port='8099',W='400',H='800']=process.argv;const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
@@ -8,7 +9,7 @@ await p.addInitScript(()=>{const r=window.requestAnimationFrame.bind(window);win
 await p.goto('http://localhost:'+port+'/?dev');const t0=Date.now();
 await Promise.race([p.waitForFunction('window.G&&(G.ready||G.failed)',null,{timeout:45000,polling:150}).catch(e=>console.log('timeout')),new Promise(r=>{broken=()=>setTimeout(r,300);if(err)broken()})]);if(await p.evaluate('!window.G||!G.ready')){console.log('НЕ ЗАПУСТИЛАСЬ');process.exit(1)}broken=null;console.log('boot',Date.now()-t0);
 const dir=process.env.OUT||require('path').dirname(require('path').resolve(file));
-const snap=async(n)=>{const t=Date.now();await p.evaluate(()=>{G.low=false;G.renderer.info.reset();G.render()});await p.screenshot({path:dir+'/'+n+'.png'});console.log(n,Date.now()-t,'мс',await p.evaluate(()=>{G.renderer.info.autoReset=false;G.renderer.info.reset();G.render();const i=G.renderer.info.render;G.renderer.info.autoReset=true;return i.calls+' вызовов '+Math.round(i.triangles/1000)+'k тр.'}))};
+const snap=async(n)=>{const t=Date.now();await p.evaluate(l=>{G.low=l;G.renderer.info.reset();G.render()},!!process.env.LOW);await p.screenshot({path:dir+'/'+n+'.png'});console.log(n,Date.now()-t,'мс',await p.evaluate(()=>{G.renderer.info.autoReset=false;G.renderer.info.reset();G.render();const i=G.renderer.info.render;G.renderer.info.autoReset=true;return i.calls+' вызовов '+Math.round(i.triangles/1000)+'k тр.'}))};
 const sim=(s,fps=30)=>p.evaluate(([s,fps])=>{for(let i=0;i<s*fps;i++)G.step(1/fps)},[s,fps]);
 const travel=(id,at)=>p.evaluate(([id,at])=>G.travel(id,at),[id,at]);
 await require(require('path').resolve(file))({p,snap,sim,travel});await b.close()})().catch(e=>{console.error(e);process.exit(1)})

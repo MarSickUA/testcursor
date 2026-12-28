@@ -1,7 +1,7 @@
 // Точка входа: загрузка, ввод, камера, переходы между локациями, игровой цикл
 import { THREE, G, U, clamp, damp, lerp, rand, dist2, angDiff } from './core.js';
 import { zones, Z, setZone, heightAt, buildZone } from './zone.js';
-import { need, propMat, fadeMat } from './assets.js';
+import { need, propMat, fadeMat, loadTexture } from './assets.js';
 import { needRig } from './rig.js';
 import { initSky, updateSky, env } from './sky.js';
 import { initWater, setWater, updateWater } from './water.js';
@@ -16,7 +16,7 @@ import { loadBuilds, updateBuilds, buildLamps, nearBuild, startPlace, stopPlace,
 import { updateMobs, clearMobs, spawnMob, boss, mobs, MOBS } from './mobs.js';
 import { updateShots, clearShots } from './combat.js';
 import { updateChests } from './props.js';
-import { Player } from './player.js';
+import { Player, heroTex } from './player.js';
 import { ui, icons, opt } from './ui.js';
 import { initAudio, sfx, ambience, setSound, suspend } from './audio.js';
 import { initWeather, updateWeather } from './weather.js';
@@ -37,7 +37,7 @@ const apple = /iP(hone|ad|od)|Mac/.test(navigator.userAgent); // у Apple бра
 G.low = opt.quality === 'low' || (opt.quality === 'auto' && !apple && (navigator.hardwareConcurrency || 8) <= 4);
 
 // ---------- размер и качество
-const maxRatio = () => Math.min(devicePixelRatio, opt.quality === 'high' ? 2 : G.low ? 1.1 : 1.6);
+const maxRatio = () => Math.min(devicePixelRatio, opt.quality === 'high' ? 2 : G.low ? 1.3 : 1.6);
 G.applyQuality = keep => { if (opt.quality !== 'auto') G.low = opt.quality === 'low'; ratio = keep || maxRatio(); const s = G.low ? 1024 : 2048; if (G.sun.shadow.mapSize.x !== s) { G.sun.shadow.mapSize.set(s, s); G.sun.shadow.map?.dispose(); G.sun.shadow.map = null; } grassAmount(G.low ? .4 : 1); resize(); };
 function resize() { const w = innerWidth, h = innerHeight; R.setPixelRatio(ratio); R.setSize(w, h, false); G.camera.aspect = w / h; G.camera.fov = w < h ? 60 : 46; G.camera.updateProjectionMatrix(); R.getDrawingBufferSize(U.uRes.value); }
 addEventListener('resize', resize);
@@ -83,7 +83,7 @@ G.hurt = (d, x, z, src) => G.player.hurt(d, x, z, src);
 G.onDeath = () => { setTimeout(() => ui.death(() => { const S = D.S, h = S.home, z = h ? h[2] || 'isle' : 'isle'; for (const k of ['wood', 'stone', 'fiber', 'berry', 'meat', 'ore', 'hide']) S.inv[k] = Math.floor((S.inv[k] || 0) * .6); S.hp = D.maxHp() * .7; S.mp = D.maxMp(); S.food = Math.max(S.food, 45); S.st = 100; G.travel(z, h ? [h[0], h[1] + 2.2, 0] : 'start', { quiet: true, then: () => G.player.revive() }); }), 1500); };
 let fd; const fadeTo = (on, ms = 620) => new Promise(r => { if (!fd) { fd = document.createElement('div'); fd.id = 'fade'; document.body.append(fd); void fd.offsetWidth; } fd.classList.toggle('on', on); setTimeout(r, on ? ms : 250); });
 G.fade = async f => { G.busy = true; await fadeTo(true); await f(); G.busy = false; await fadeTo(false); };
-G.sleep = () => { if (sleeping || boss()) return; if (mobs.some(m => m.aggro > 0 && m.D.dmg || (m.D.night && dist2(m.x, m.z, G.player.x, G.player.z) < 12))) { ui.toast('Рядом враги, не уснуть'); return; } sleeping = true; G.fade(() => { G.clock += (1 - D.S.tod) * DAY; D.S.tod = .999; D.S.food = Math.max(5, D.S.food - 18); D.S.hp = D.maxHp(); D.S.mp = D.maxMp(); clearMobs(); sleeping = false; }); };
+G.sleep = () => { if (sleeping || boss()) return; if (Z.sky === 'blood') { ui.toast('Под багровой луной не уснуть'); return; } if (mobs.some(m => m.aggro > 0 && m.D.dmg || (m.D.night && dist2(m.x, m.z, G.player.x, G.player.z) < 12))) { ui.toast('Рядом враги, не уснуть'); return; } sleeping = true; G.fade(() => { G.clock += (1 - D.S.tod) * DAY; D.S.tod = .999; D.S.food = Math.max(5, D.S.food - 18); D.S.hp = D.maxHp(); D.S.mp = D.maxMp(); clearMobs(); sleeping = false; }); };
 
 // ---------- локации
 const dev = /[?&]dev/.test(location.search); // для прогонов ботом: наружу всё внутреннее, без заставки
@@ -114,7 +114,7 @@ function camera(dt) {
   cp.set(p.x, p.y + 1, p.z).project(C); U.uP.value.set(cp.x * .5 + .5, cp.y * .5 + .5); U.uPd.value = C.position.distanceTo(cp.set(p.x, p.y + 1, p.z));
 }
 function clockwork(dt) {
-  const S = D.S; G.clock += dt; S.clock = G.clock; if (!boss()) S.tod += dt / DAY; if (S.tod >= 1) { S.tod -= 1; S.day++; S.stats.nights++; sfx.dawn(); ui.toast(`День ${S.day}. Ты пережил ночь`); G.addXp(25); persist(); } const n = S.tod > .61; if (n && !wasNight && Z.outdoor) { sfx.night(); ui.toast('Темнеет. Тенелапы выходят на охоту'); } wasNight = n;
+  const S = D.S; G.clock += dt; S.clock = G.clock; if (!boss()) S.tod += dt / DAY; if (S.tod >= 1) { S.tod -= 1; S.day++; S.stats.nights++; sfx.dawn(); ui.toast(`День ${S.day}. Ты пережил ночь`); G.addXp(25); persist(); } const n = S.tod > .61; if (n && !wasNight && Z.outdoor && Z.sky !== 'blood') { sfx.night(); ui.toast('Темнеет. Тенелапы выходят на охоту'); } wasNight = n;
   const q = D.QUESTS[S.quest]; if (q && q.v() >= q.n) { S.quest++; sfx.craft(); G.addXp(12); ui.quest?.(q); }
 }
 
@@ -137,7 +137,7 @@ G.step = step;
 function persist() { const p = G.player; if (G.title || !p || p.dead || G.busy) return; D.S.pos = [p.x, p.z]; D.S.zone = Z.id; D.save(); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); suspend(document.hidden); last = performance.now(); }); addEventListener('pagehide', persist);
 async function enter() {
-  const S = D.S, p = G.player, first = !S.pos; G.clock = S.clock || 0; p.dead = false; if (S.hp <= 0) S.hp = 50; await needRig(S.hero); if (p.rig.id !== S.hero) p.setHero(S.hero); let z = zones[S.zone] || zones.isle; if (!z.built) { ui.loading(z.name); try { await buildZone(z, v => ui.loading(z.name, v)); } catch (e) { console.error(e); z = zones.isle; } ui.loading(); }
+  const S = D.S, p = G.player, first = !S.pos; G.clock = S.clock || 0; p.dead = false; if (S.hp <= 0) S.hp = 50; await Promise.all([needRig(S.hero), loadTexture(heroTex())]); if (p.rig.id !== S.hero) p.setHero(S.hero); let z = zones[S.zone] || zones.isle; if (!z.built) { ui.loading(z.name); try { await buildZone(z, v => ui.loading(z.name, v)); } catch (e) { console.error(e); z = zones.isle; } ui.loading(); }
   wasNight = S.tod > .61; G.title = false; G.started = true; document.body.classList.remove('title'); arrive(z, first ? 'start' : S.zone === z.id ? [...S.pos, Math.PI] : 'start'); if (first && !dev) intro(LH);
 }
 G.enter = enter;
