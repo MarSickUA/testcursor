@@ -82,9 +82,9 @@ export function mat(o = {}) {
     if (dis) s.fragmentShader = `#define DISK ${disK.toFixed(1)}\n` + s.fragmentShader;
     if (fade) s.fragmentShader = s.fragmentShader.replace('#include <clipping_planes_fragment>', `
         {vec2 q=gl_FragCoord.xy/uRes-uP; q.x*=uRes.x/uRes.y;
-        if(vViewPosition.z<uPd-.9){float k=smoothstep(.13,.27,length(q))*smoothstep(2.5,6.,vViewPosition.z);
+        if(vViewPosition.z<uPd-.9){float n=smoothstep(.45,.95,vViewPosition.z/uPd),r=mix(.62,.25,n),k=smoothstep(r*.5,r,length(q))*smoothstep(2.,4.5,vViewPosition.z); // чем ближе к камере, тем шире дыра
           float b=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));
-          if(b>k+.12) discard;}}`);
+          if(b>k+mix(.03,.12,n)) discard;}}`);
   };
   m.customProgramCacheKey = () => `m${wind ? 1 : 0}${fade ? 1 : 0}${rim}_${soft || 0}${dis ? 'd' + disK : ''}${glow}`;
   return m;
