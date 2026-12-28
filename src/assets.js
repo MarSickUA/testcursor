@@ -24,7 +24,7 @@ export const loadGlb = path => files[path] ??= bytes(path).then(b => raw[path] =
 const local = n => new THREE.Matrix4().compose(new THREE.Vector3(...(n.translation || [0, 0, 0])), new THREE.Quaternion(...(n.rotation || [0, 0, 0, 1])), new THREE.Vector3(...(n.scale || [1, 1, 1])));
 // ---------- геометрия: position, normal, color(rgb линейный, a=0 светится), sway либо uv + кости
 function primGeo(g, p, skin) {
-  const key = p.attributes.POSITION + '_' + (p.indices ?? '') + (skin ? 's' : ''); if (g.geo[key]) return g.geo[key]; const a = p.attributes, o = new THREE.BufferGeometry(), set = (k, arr, n) => o.setAttribute(k, new THREE.BufferAttribute(arr, n)), n = g.j.accessors[a.POSITION].count;
+  const key = [p.attributes.POSITION, p.indices, p.attributes.COLOR_0, skin].join('_'); if (g.geo[key]) return g.geo[key]; const a = p.attributes, o = new THREE.BufferGeometry(), set = (k, arr, n) => o.setAttribute(k, new THREE.BufferAttribute(arr, n)), n = g.j.accessors[a.POSITION].count;
   set('position', g.acc(a.POSITION), 3); set('normal', g.acc(a.NORMAL), 3);
   if (a.COLOR_0 !== undefined) { const c = g.acc(a.COLOR_0, false), f = new Float32Array(n * 4); for (let i = 0; i < n; i++) { f[i * 4] = lin[c[i * 4]]; f[i * 4 + 1] = lin[c[i * 4 + 1]]; f[i * 4 + 2] = lin[c[i * 4 + 2]]; f[i * 4 + 3] = c[i * 4 + 3] / 255; } set('color', f, 4); }
   if (a.TEXCOORD_0 !== undefined) set('uv', g.acc(a.TEXCOORD_0), 2);
