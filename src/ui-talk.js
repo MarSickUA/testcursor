@@ -11,12 +11,12 @@ const pics = {};
 export const face = n => { const w = face.who[n]; if (!w) return ''; if (typeof w === 'string') return w; if (!rigReady(w.rig)) return ''; return pics[n + w.rig + w.tex] ??= shotRig(w, 'face'); }; face.who = {};
 
 // Реплики по одной, текст бежит по буквам: первое нажатие показывает всё, второе ведёт дальше. В конце варианты [{t, f, icon, go}]
-// bye: подпись кнопки «уйти»; done: зовётся один раз, чем бы разговор ни кончился
-let timer; export function dialog(name, lines, choices = [], done, { bye } = {}) {
+// bye: подпись кнопки «уйти»; extra: html под последней репликой (награда, цена); done: зовётся один раз, чем бы разговор ни кончился
+let timer; export function dialog(name, lines, choices = [], done, { bye, extra = '' } = {}) {
   let i = 0, n = 0, full = false; const u = face(name), stop = () => clearInterval(timer); const over = () => { stop(); done?.(); };
   const show = () => {
     stop(); const end = i >= lines.length - 1, T = lines[i]; n = 0; full = false; let said = 0;
-    const p = G.ui.modal(`${u ? `<div class="face"><img src="${u}" alt=""></div>` : ''}<h2></h2><p class="say"><span></span><i></i></p><div class="row">${end ? choices.map((c, k) => `<button class="act opt ${c.go ? 'go' : ''}" data-c="${k}">${c.icon ? img(c.icon) : ''}${c.t}</button>`).join('') : ''}<button class="act ${end && choices.some(c => c.go) ? '' : 'go'}" data-n="1">${end ? bye || 'Понятно' : 'Дальше'}</button></div>`, d => { if (!full && !d.c) { fill(); return false; } if (d.c) { over(); choices[d.c].f(); return; } if (end) { over(); return; } i++; show(); return false; }, 'talk' + (u ? '' : ' plain'));
+    const p = G.ui.modal(`${u ? `<div class="face"><img src="${u}" alt=""></div>` : ''}<h2></h2><p class="say"><span></span><i></i></p>${end ? extra : ''}<div class="row">${end ? choices.map((c, k) => `<button class="act opt ${c.go ? 'go' : ''}" data-c="${k}">${c.icon ? img(c.icon) : ''}${c.t}</button>`).join('') : ''}<button class="act ${end && choices.some(c => c.go) ? '' : 'go'}" data-n="1">${end ? bye || 'Понятно' : 'Дальше'}</button></div>`, d => { if (!full && !d.c) { fill(); return false; } if (d.c) { over(); choices[d.c].f(); return; } if (end) { over(); return; } i++; show(); return false; }, 'talk' + (u ? '' : ' plain'));
     $('#modal').className = 'tk'; $('h2', p).textContent = name; const a = $('.say span', p), b = $('.say i', p), put = () => { a.textContent = T.slice(0, n); b.textContent = T.slice(n); }, fill = () => { n = T.length; full = true; stop(); put(); }; put();
     timer = setInterval(() => { n += 2; if (++said % 3 === 1) sfx.talk(name); if (n >= T.length) fill(); else put(); }, 30); $('#modal').onclick = e => { if (e.target.closest('button')) return; if (!full) fill(); else if (!end) { sfx.ui(); i++; show(); } };
   }; show();

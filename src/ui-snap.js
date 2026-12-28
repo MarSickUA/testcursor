@@ -60,6 +60,7 @@ const G3 = {
 };
 // Готовые модели под умения и приёмы: [модель, наклон]
 const P3 = { pk_dmg: [['sword-b', .75], ['sword-b', -.75]], pk_hunger: [['plate-food-a', 0, 1.6]], pk_crit: [['target', 0]], k_sword: [['sword-1handed', -.6]], k_bow: [['arrow-bow-bundle', PI]], t_craft: [['hammer-a', -.55]], t_build: [['building-home-a', 0]], t_log: [['spellbook-open', 0, 1, [.9, 0, 0]]], fox: [['bone-A', .4]] };
+export { G3 };
 export async function extraIcons(list = Object.keys({ ...G3, ...P3 })) {
   if (!sc) init(); let i = 0; for (const k of list) { const o = new THREE.Group(); if (G3[k]) o.add(new THREE.Mesh(merge(G3[k]()), mv)); else for (const [n, rz, s = 1, r] of P3[k]) { if (!hasProp(n)) continue; const m = new THREE.Mesh(prop(n), mv); m.rotation.set(...(r || [0, rz ? .3 : 0, rz])); m.scale.setScalar(s); o.add(m); } if (o.children.length) icons[k] = shotIcon(o); for (const m of o.children) if (G3[k]) m.geometry.dispose(); if (++i % 6 === 0) await new Promise(r => setTimeout(r)); }
 }

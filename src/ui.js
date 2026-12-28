@@ -2,12 +2,12 @@
 import { G, U, clamp, pick } from './core.js';
 import { Z } from './zone.js';
 import { KIND } from './nodes.js';
-import { S, GEAR, PERKS, STAGES, SPELLS, SKILLS, WEAPONS, have, pay, give, maxHp, maxMp, xpNeed } from './data.js';
+import { S, GEAR, PERKS, STAGES, SPELLS, FOOD, WEAPONS, foodPick, have, pay, give, maxHp, maxMp, xpNeed } from './data.js';
 import { nearBuild, stopPlace, confirmPlace, rotatePlace } from './builds.js';
 import { boss } from './mobs.js';
 import { sfx, setSound, setVolume } from './audio.js';
-import { $, icons, opt, saveOpt, img, svg, scale, set, tog, src, restart, plural, cost, paper, rewards } from './ui-kit.js';
-import { extraIcons, heroShot, heroKey } from './ui-snap.js';
+import { $, icons, opt, saveOpt, img, scale, set, tog, src, restart, cost, paper } from './ui-kit.js';
+import { extraIcons, heroShot } from './ui-snap.js';
 import { sheet, craftable, ABOUT } from './ui-sheet.js';
 import { bakeMap, mini, compass, track } from './ui-map.js';
 import { dialog, shop, face } from './ui-talk.js';
@@ -16,7 +16,7 @@ import { hints } from './ui-hints.js';
 import { fish } from './ui-fish.js';
 
 export { icons, opt };
-const E = {}, gains = {}, foods = ['cooked', 'berry', 'meat'], B = document.body, cls = (c, on) => tog(B, c, on), wIcon = w => w + (S.gear[w] || 1);
+const E = {}, gains = {}, B = document.body, cls = (c, on) => tog(B, c, on), wIcon = w => w + (S.gear[w] || 1);
 let toastT, titleT, doneT, cur = '', lt = 0, ghost = 1, lastHp = 1, hurtAt = 0, bossK = null, bGhost = 1, qk = '', qT = 0, ready = '', hudHero = '', doneQ = [];
 const SKI = { sword: 'k_sword', bow: 'k_bow' };
 
@@ -25,7 +25,7 @@ export const ui = {
   get paused() { return !$('#sheet').hidden || !$('#modal').hidden; },
   init() {
     for (const [k, s] of Object.entries({ hpb: '.hp', hpu: '.hp u', hp: '.hp i', hpt: '.hp span', mpb: '.mp', mp: '.mp i', fob: '.food', food: '.food i', stb: '.st', st: '.st i', me: '#me', mei: '#me img', lvl: '#lvl', day: '#day b', dayi: '#day use', q: '#quest', qa: '#quest .go2', qar: '#quest .go2 svg', qm: '#quest em', qb: '#quest b', qs: '#quest small', ql: '#quest .ln', qi: '#quest .ln i', boss: '#boss', bn: '#boss b', bu: '#boss u', bi: '#boss i', bs: '#boss small', use: '#use', uset: '#use span', hit: '#hit img', eat: '#eat', heal: '#heal', mana: '#mana', bag: '#bag', vig: '#vig', swap: '#swap', skill: '#skill', skilli: '#skill img', skillt: '#skill span', spell: '#spell', arrows: '#hit span' })) E[k] = $(s);
-    src($('#mana img'), icons.mpotion); src($('#bag img'), icons.t_bag); extraIcons().then(() => { src($('#bag img'), icons.t_bag); cur = ''; }); ui.apply(); sheet.init();
+    paper(); src($('#mana img'), icons.mpotion); src($('#bag img'), icons.t_bag); extraIcons().then(() => { src($('#bag img'), icons.t_bag); cur = ''; }); ui.apply(); sheet.init();
     const tap = (s, f) => { $(s).onclick = () => { sfx.ui(); f(); }; }; tap('#bag', () => ui.open(craftable().length ? 'craft' : 'bag')); tap('#me', () => ui.open('bag')); tap('#mapb', () => ui.map()); tap('#quest', () => { if (E.q._min) { qT = lt; tog(E.q, 'min', false); } else ui.open('log'); });
     $('#place').onclick = e => { const p = e.target.closest('button')?.dataset.p; if (p === 'x') { stopPlace(); ui.placeMode(false); } if (p === 'r') rotatePlace(); if (p === 'ok') confirmPlace(); };
     E.use.addEventListener('click', () => ui.useF?.()); E.spell.addEventListener('click', () => ui.nextSpell());
@@ -100,8 +100,7 @@ const facts = L => L.map(([n, v]) => `<div class="card"><b>${v}</b>${n}</div>`).
 function nextDone() { const e = $('#done'), q = doneQ[0]; if (!q) return; e.innerHTML = `${icons[q[2]] ? img(q[2]) : ''}<div><b></b><span></span></div>`; $('b', e).textContent = q[0]; $('span', e).textContent = q[1]; e.classList.add('on'); clearTimeout(doneT); doneT = setTimeout(() => { e.classList.remove('on'); doneT = setTimeout(() => { doneQ.shift(); nextDone(); }, 320); }, 2300); }
 // Значки и счётчики кнопок: только когда что-то сменилось
 function pads(p, k) {
-  const cnt = (b, n) => { set($('span', b), String(n)); tog(b, 'zero', !n); }, I = S.inv, f = foods.find(q => I[q]) || 'berry', hk = I.bandage || !I.potion ? 'bandage' : 'potion', L = p.owned();
-  src(E.hit, icons[k] || icons.k_sword); src($('img', E.eat), icons[f]); cnt(E.eat, foods.reduce((n, q) => n + (I[q] || 0), 0)); src($('img', E.heal), icons[hk]); cnt(E.heal, (I.bandage || 0) + (I.potion || 0)); cnt(E.mana, I.mpotion || 0); tog(E.bag, 'new', craftable().some(r => r.gear)); E.swap.hidden = L.length < 2; if (L.length > 1) src($('img', E.swap), icons[wIcon(L[(L.indexOf(S.weapon) + 1) % L.length])]);
+  const cnt = (b, n) => { set($('span', b), String(n)); tog(b, 'zero', !n); }, I = S.inv, f = foodPick() || 'berry', hk = I.bandage || !I.potion ? 'bandage' : 'potion', L = p.owned();
+  src(E.hit, icons[k] || icons.k_sword); src($('img', E.eat), icons[f]); cnt(E.eat, Object.keys(FOOD).reduce((n, q) => n + (I[q] || 0), 0)); src($('img', E.heal), icons[hk]); cnt(E.heal, (I.bandage || 0) + (I.potion || 0)); cnt(E.mana, I.mpotion || 0); tog(E.bag, 'new', craftable().some(r => r.gear)); E.swap.hidden = L.length < 2; if (L.length > 1) src($('img', E.swap), icons[wIcon(L[(L.indexOf(S.weapon) + 1) % L.length])]);
   E.spell.hidden = S.weapon !== 'staff' || Object.keys(S.spells).length < 2; E.spell.style.setProperty('--c', SPELLS[S.spell].c); src($('img', E.spell), icons['s_' + S.spell]); E.arrows.hidden = S.weapon !== 'bow'; src(E.skilli, icons[SKI[S.weapon] || 's_' + S.spell]);
 }
-export { rewards, svg, plural, SKILLS, heroKey };
