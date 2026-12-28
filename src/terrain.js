@@ -1,12 +1,17 @@
 // Рельеф острова: сетка высот, раскраска, текстуры для воды и травы. Один класс на все острова
-import { THREE, U, clamp, lerp, rng } from './core.js';
+import { THREE, U, G, clamp, smooth } from './core.js';
+import { noiseTex, groundTex } from './nature-tex.js';
+import { G_CLOUD, G_RAIN, initNatureTex } from './nature-mat.js';
 
 const wait = () => new Promise(r => setTimeout(r));
-// Общая бесшовная шумовая текстура 128×128 (вода, земля, небо)
-let nT; export function noiseTex() {
-  if (nT) return nT; const nz = new Uint8Array(128 * 128 * 4), r = rng(5), g = Float32Array.from({ length: 4096 }, () => r()), f = t => t * t * (3 - 2 * t);
-  for (let j = 0; j < 128; j++) for (let i = 0; i < 128; i++) { let v = 0, a = .5; for (const s of [8, 16, 32, 64]) { const x = i / 128 * s, y = j / 128 * s, xi = x | 0, yi = y | 0, u = f(x - xi), w = f(y - yi), at = (p, q) => g[(q % s) * 64 + p % s & 4095]; v += a * lerp(lerp(at(xi, yi), at(xi + 1, yi), u), lerp(at(xi, yi + 1), at(xi + 1, yi + 1), u), w); a *= .5; } const k = (j * 128 + i) * 4; nz[k] = nz[k + 1] = nz[k + 2] = v / .94 * 255; nz[k + 3] = 255; }
-  nT = new THREE.DataTexture(nz, 128, 128); nT.wrapS = nT.wrapT = THREE.RepeatWrapping; nT.magFilter = THREE.LinearFilter; nT.minFilter = THREE.LinearMipmapLinearFilter; nT.generateMipmaps = true; nT.needsUpdate = true; return nT;
+export { noiseTex };
+
+// Сетка земли едет за камерой: вблизи клетка в 1 шаг сетки высот, дальше кольцами по 2, 4 и 8. Весь остров за один вызов отрисовки
+let ringG; const RING = 24, SNAP = 8;
+function rings() {
+  if (ringG) return ringG; const P = [], E = [], I = []; for (let l = 0; l < 4; l++) { const s = 1 << l, id = new Map(), v = (i, j) => { const k = i * 100 + j; if (id.has(k)) return id.get(k); P.push(i * s, 0, j * s); const ex = l < 3 && Math.abs(i) === RING && j & 1, ez = l < 3 && Math.abs(j) === RING && i & 1; E.push(ez ? s : 0, ex ? s : 0); id.set(k, P.length / 3 - 1); return P.length / 3 - 1; };
+    for (let j = -RING; j < RING; j++) for (let i = -RING; i < RING; i++) { if (l && i >= -RING / 2 && i < RING / 2 && j >= -RING / 2 && j < RING / 2) continue; const a = v(i, j), b = v(i, j + 1), c = v(i + 1, j), d = v(i + 1, j + 1); I.push(a, b, c, c, b, d); } }
+  const g = ringG = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('edge', new THREE.Float32BufferAttribute(E, 2)); g.setIndex(I); return g;
 }
 
 export class Terrain {
@@ -18,35 +23,80 @@ export class Terrain {
     return fx + fz < 1 ? H[k] + fx * (H[k + 1] - H[k]) + fz * (H[k + nv] - H[k]) : H[k + nv + 1] + (1 - fx) * (H[k + nv] - H[k + nv + 1]) + (1 - fz) * (H[k + 1] - H[k + nv + 1]);
   }
   slopeAt(x, z) { return Math.hypot(this.heightAt(x + 1, z) - this.heightAt(x - 1, z), this.heightAt(x, z + 1) - this.heightAt(x, z - 1)) / 2; }
+  // Расстояние до берега в метрах: на суше больше нуля, в море меньше
+  shoreAt(x, z) { const { half, st, n, nv, D } = this, u = clamp((x + half) / st, 0, n - .001), v = clamp((z + half) / st, 0, n - .001), i = u | 0, j = v | 0, fx = u - i, fz = v - j, k = j * nv + i; return (D[k] * (1 - fx) + D[k + 1] * fx) * (1 - fz) + (D[k + nv] * (1 - fx) + D[k + nv + 1] * fx) * fz; }
   async build(group, progress = () => {}) {
     const { size, half, st, n, nv, ts, H } = this;
     for (let j = 0; j < nv; j++) { for (let i = 0; i < nv; i++) H[j * nv + i] = this.height(i * st - half, j * st - half); if (j % 64 === 63) { progress(j / nv * .3); await wait(); } }
-    const px = this.px = new Uint8Array(ts * ts * 4), wp = new Uint8Array(ts * ts * 4), o = { c: [0, 0, 0], grass: 0, sand: 0, rock: 0, dirt: 0 };
+    const px = this.px = new Uint8Array(ts * ts * 4), wp = this.wp = new Uint8Array(ts * ts * 4), o = { c: [0, 0, 0], grass: 0, sand: 0, rock: 0, dirt: 0 };
     for (let j = 0; j < ts; j++) {
       for (let i = 0; i < ts; i++) { const x = (i + .5) / ts * size - half, z = (j + .5) / ts * size - half, k = (j * ts + i) * 4; o.grass = o.sand = o.rock = o.dirt = 0; this.paint(o, x, z, this.heightAt(x, z), this.slopeAt(x, z)); for (let q = 0; q < 3; q++) px[k + q] = clamp(o.c[q], 0, 255); px[k + 3] = 255; wp[k] = o.grass * 255; wp[k + 1] = o.sand * 255; wp[k + 2] = o.rock * 255; wp[k + 3] = o.dirt * 255; }
       if (j % 96 === 95) { progress(.3 + j / ts * .6); await wait(); }
     }
     const tex = (a, srgb) => { const t = new THREE.DataTexture(a, ts, ts); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; };
-    this.map = tex(px, true); this.wmap = tex(wp);
-    const hd = new Uint16Array(nv * nv * 4), hf = THREE.DataUtils.toHalfFloat; for (let j = 0; j < nv; j++) for (let i = 0; i < nv; i++) { const k = j * nv + i, x = i * st - half, z = j * st - half; hd[k * 4] = hf(H[k]); hd[k * 4 + 1] = hf(this.mask ? this.mask(x, z, H[k], this.slopeAt(x, z)) : 0); }
-    this.hTex = new THREE.DataTexture(hd, nv, nv, THREE.RGBAFormat, THREE.HalfFloatType); this.hTex.magFilter = this.hTex.minFilter = THREE.LinearFilter; this.hTex.needsUpdate = true; // r: высота, g: трава
-    this.mat = this.material(); const CH = Math.ceil(n / 40), CN = n / CH;
-    for (let cj = 0; cj < CH; cj++) for (let ci = 0; ci < CH; ci++) {
-      const m1 = CN + 1, P = new Float32Array(m1 * m1 * 3), NN = new Float32Array(m1 * m1 * 3), UV = new Float32Array(m1 * m1 * 2), I = [], v = new THREE.Vector3(), at = (q, w) => H[clamp(w, 0, n) * nv + clamp(q, 0, n)];
-      for (let j = 0; j < m1; j++) for (let i = 0; i < m1; i++) { const a = ci * CN + i, b = cj * CN + j, k = j * m1 + i; P.set([a * st - half, at(a, b), b * st - half], k * 3); v.set(at(a - 1, b) - at(a + 1, b), 2 * st, at(a, b - 1) - at(a, b + 1)).normalize(); NN.set([v.x, v.y, v.z], k * 3); UV.set([a / n, b / n], k * 2); if (i < CN && j < CN) I.push(k, k + m1, k + 1, k + 1, k + m1, k + m1 + 1); }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(NN, 3)); g.setAttribute('uv', new THREE.BufferAttribute(UV, 2)); g.setIndex(I); const m = new THREE.Mesh(g, this.mat); m.receiveShadow = true; group.add(m);
-    }
+    this.map = tex(this.undirt(px, wp), true); this.wmap = tex(wp); this.coast();
+    // r: высота, g: трава, b: тень от крон, a: расстояние до берега
+    const hd = this.hd = new Uint16Array(nv * nv * 4), hf = THREE.DataUtils.toHalfFloat; for (let j = 0; j < nv; j++) for (let i = 0; i < nv; i++) { const k = j * nv + i, x = i * st - half, z = j * st - half; hd[k * 4] = hf(H[k]); hd[k * 4 + 1] = hf(this.mask ? this.mask(x, z, H[k], this.slopeAt(x, z)) : 0); hd[k * 4 + 3] = hf(this.D[k]); }
+    this.hTex = new THREE.DataTexture(hd, nv, nv, THREE.RGBAFormat, THREE.HalfFloatType); this.hTex.magFilter = this.hTex.minFilter = THREE.LinearFilter; this.hTex.needsUpdate = true;
+    this.mat = this.material(); const m = this.mesh = new THREE.Mesh(rings(), this.mat), to = this.mat.to; m.name = 'земля'; m.frustumCulled = false; m.receiveShadow = true; m.renderOrder = 1; group.add(m);
+    m.onBeforeRender = (r, s, cam) => { const e = cam.matrixWorld.elements, f = 14 / (Math.hypot(e[8], e[10]) || 1), q = (v, d) => Math.round((v - d * f + half) / st / SNAP) * SNAP; to.set(q(e[12], e[8]), q(e[14], e[10]), n, st); };
     progress(1); return this;
   }
+  // Раскраска без тропы: землю под ногами рисует шейдер с резким живым краем, а под ней нужен чистый цвет травы
+  undirt(px, wp) {
+    const { ts } = this, o = new Uint8Array(px), D = [0, 0, 0]; let c = 0; this.dirtC = new THREE.Color('#cfa56a'); for (let i = 0; i < wp.length; i += 4) if (wp[i + 3] > 215) { D[0] += px[i]; D[1] += px[i + 1]; D[2] += px[i + 2]; c++; } if (c < 30) return o; D.forEach((v, i) => D[i] = v / c); this.dirtC.setRGB(D[0] / 255, D[1] / 255, D[2] / 255, THREE.SRGBColorSpace);
+    let L = []; const bad = new Uint8Array(ts * ts); for (let i = 0; i < ts * ts; i++) { const d = wp[i * 4 + 3] / 255; if (d < .012) continue; if (d < .4) for (let q = 0; q < 3; q++) o[i * 4 + q] = clamp((px[i * 4 + q] - D[q] * d) / (1 - d), 0, 255); else { bad[i] = 1; L.push(i); } }
+    for (let g = 0; g < 24 && L.length; g++) { const N = [], F = []; for (const i of L) { let r = 0, a = 0, b = 0, k = 0; for (const d of [1, -1, ts, -ts, ts + 1, ts - 1, 1 - ts, -1 - ts]) { const j = i + d; if (j >= 0 && j < ts * ts && !bad[j]) { r += o[j * 4]; a += o[j * 4 + 1]; b += o[j * 4 + 2]; k++; } } if (k) F.push(i, r / k, a / k, b / k); else N.push(i); } for (let q = 0; q < F.length; q += 4) { const i = F[q]; bad[i] = 0; o[i * 4] = F[q + 1]; o[i * 4 + 1] = F[q + 2]; o[i * 4 + 2] = F[q + 3]; } L = N; } return o;
+  }
+  // Поле расстояний до линии воды: каждый узел помнит ближайшую точку берега, два прохода туда и обратно
+  coast() {
+    const { nv, H, st } = this, N = nv * nv, X = new Float32Array(N).fill(1e4), Z = new Float32Array(N).fill(1e4), D = this.D = new Float32Array(N).fill(1e8), put = (k, i, j, x, z) => { const d = (x - i) ** 2 + (z - j) ** 2; if (d < D[k]) { D[k] = d; X[k] = x; Z[k] = z; } };
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nv; i++) { const k = j * nv + i, h = H[k]; for (const [a, b] of [[1, 0], [0, 1]]) { if (i + a >= nv || j + b >= nv) continue; const q = k + a + b * nv, g = H[q]; if (h > 0 === g > 0) continue; const t = h / (h - g); put(k, i, j, i + a * t, j + b * t); put(q, i + a, j + b, i + a * t, j + b * t); } }
+    for (let g = 0; g < 2; g++) for (const s of [1, -1]) for (let y = 0; y < nv; y++) for (let x = 0; x < nv; x++) { const j = s > 0 ? y : nv - 1 - y, i = s > 0 ? x : nv - 1 - x, k = j * nv + i; for (const [a, b] of [[-s, 0], [0, -s], [-s, -s], [s, -s]]) { const p = i + a, q = j + b; if (p >= 0 && q >= 0 && p < nv && q < nv && X[q * nv + p] < 9e3) put(k, i, j, X[q * nv + p], Z[q * nv + p]); } }
+    for (let k = 0; k < N; k++) D[k] = Math.min(60, Math.sqrt(D[k]) * st) * (H[k] > 0 ? 1 : -1);
+  }
+  // Мягкая тень под кронами и у подножия камней: list узлы Field
+  canopy(list) {
+    const { hd, nv, n, st, half } = this, A = new Float32Array(nv * nv); if (!hd) return; for (const q of list) { const t = q.kind === 'oak' ? [2.7, .8] : q.kind === 'pine' ? [2.2, .85] : q.kind === 'palm' ? [1.9, .45] : [1.7, .5], R = t[0] * q.s, i0 = Math.max(0, Math.ceil((q.x - R + half) / st)), i1 = Math.min(n, Math.floor((q.x + R + half) / st)), j0 = Math.max(0, Math.ceil((q.z - R + half) / st)), j1 = Math.min(n, Math.floor((q.z + R + half) / st)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d = Math.hypot(i * st - half - q.x, j * st - half - q.z) / R, a = t[1] * (1 - smooth(.25, 1, d)), k = j * nv + i; A[k] = 1 - (1 - A[k]) * (1 - a); } }
+    for (let k = 0; k < A.length; k++) hd[k * 4 + 2] = THREE.DataUtils.toHalfFloat(A[k]); this.hTex.needsUpdate = true;
+  }
   material() {
-    const m = new THREE.MeshLambertMaterial({ map: this.map }), W = this.wmap; m.onBeforeCompile = s => {
-      Object.assign(s.uniforms, U, { uN: { value: noiseTex() }, uW: { value: W } });
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;uniform sampler2D uN,uW;uniform float uTime;')
-        .replace('#include <map_fragment>', `#include <map_fragment>
-        float dn=texture2D(uN,vW.xz*.22).r*.6+texture2D(uN,vW.xz*.05).r*.4; diffuseColor.rgb*=.72+dn*.56;
-        float cl=texture2D(uN,vW.xz*.0045+uTime*.0022).r; diffuseColor.rgb*=mix(.74,1.06,smoothstep(.4,.6,cl));
-        float ca=texture2D(uN,vW.xz*.16+uTime*.03).r+texture2D(uN,vW.xz*.13-uTime*.025).r; diffuseColor.rgb+=smoothstep(.09,.0,abs(ca-1.))*smoothstep(0.,-.6,vW.y)*.22;`);
+    initNatureTex(); const m = new THREE.MeshLambertMaterial(), to = m.to = new THREE.Vector4(0, 0, this.n, this.st), own = { uHt: { value: this.hTex }, uTo: { value: to }, uMap: { value: this.map }, uW: { value: this.wmap }, uGr: { value: groundTex() }, uDirt: { value: this.dirtC }, uSz: { value: this.size } };
+    m.onBeforeCompile = s => {
+      Object.assign(s.uniforms, U, own);
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+        attribute vec2 edge;uniform sampler2D uHt;uniform vec4 uTo;varying vec3 vW,vNw;varying vec2 vAo;${G_CLOUD}
+        float hA(ivec2 p){return texelFetch(uHt,clamp(p,ivec2(0),ivec2(int(uTo.z))),0).r;}`)
+        .replace('#include <beginnormal_vertex>', `ivec2 gi=clamp(ivec2(floor(position.xz+uTo.xy+.5)),ivec2(0),ivec2(int(uTo.z))),ge=ivec2(edge); vec4 h0=texelFetch(uHt,gi,0);
+          vec3 objectNormal=normalize(vec3(hA(gi-ivec2(1,0))-hA(gi+ivec2(1,0)),2.*uTo.w,hA(gi-ivec2(0,1))-hA(gi+ivec2(0,1))));
+          vec3 tp=vec3(float(gi.x)*uTo.w-uTo.z*uTo.w*.5,(ge.x+ge.y)>0?.5*(hA(gi-ge)+hA(gi+ge)):h0.r,float(gi.y)*uTo.w-uTo.z*uTo.w*.5);`)
+        .replace('#include <begin_vertex>', 'vec3 transformed=tp;vW=tp;vNw=objectNormal;vAo=vec2(h0.b,cloudSh(tp.xz));');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vW,vNw;varying vec2 vAo;uniform sampler2D uMap,uW,uNz,uGr;uniform vec3 uDirt;uniform float uSz,uTime,uWet;${G_RAIN}`)
+        .replace('#include <map_fragment>', `
+        vec2 q=vW.xz,tv=q/uSz+.5; vec3 nn=normalize(vNw); vec4 n1=texture2D(uNz,q*.13),n2=texture2D(uNz,q*.47+.31),g1=texture2D(uGr,q*.3),g2=texture2D(uGr,mat2(.8,.6,-.6,.8)*q*.071);
+        vec2 wp=((n1.rg-.5)*1.5+(n2.rg-.5)*.9)/uSz; vec3 c=texture2D(uMap,tv+wp).rgb; vec4 w=texture2D(uW,tv+wp*.8); float gs=smoothstep(.22,.8,g1.r);
+        // трава: штрихи, куртины, тёплые кончики
+        vec3 gc=c*mix(vec3(.60,.76,.80),vec3(1.24,1.15,.90),gs)*(.84+g2.r*.34);
+        // песок и пыль: рябь, песчинки
+        vec3 sc=c*(.80+g1.b*.42)*(.93+n1.b*.14); float land=clamp(w.r+w.g+w.b+w.a,0.,1.),sa=clamp(w.g+(1.-land),0.,1.); sa=smoothstep(.3,.7,sa+(n2.g-.5)*.4+(g1.r-.5)*-.3);
+        vec3 col=mix(gc,sc,sa);
+        // тропа: рваный край, под травой тень, местами камешки
+        float dw=smoothstep(.34,.58,w.a*1.08+(n2.b-.5)*.75-(gs-.5)*.28),pb=smoothstep(.22,.5,g1.g)*smoothstep(.52,.66,n1.a+(n2.a-.5)*.3); vec3 dc=uDirt*(.76+g2.b*.18+(n1.a-.5)*.45+(n2.b-.5)*.30)*mix(1.,.86,smoothstep(.75,.4,w.a)); dc=mix(dc,vec3(.44,.40,.38)*(.42+g1.g*.85),pb*.85);
+        col=mix(col*(1.-.28*smoothstep(.02,.36,w.a)),dc,dw);
+        // скала: слои по высоте, сколы с трёх сторон, поэтому ничего не тянется
+        float rk=smoothstep(.22,.62,w.b+(n2.r-.5)*.5+(n1.g-.5)*.3); if(rk>.01){ vec3 b=nn*nn;b*=b;b/=b.x+b.y+b.z; float ra=texture2D(uGr,q*.19).a*b.y+texture2D(uGr,vW.zy*.19).a*b.x+texture2D(uGr,vW.xy*.19).a*b.z;
+          float ly=vW.y*1.25+(n1.r-.5)*2.4+(n1.g-.5)*.9,L=fract(ly),hs=fract(sin(floor(ly)*12.9898)*43758.5),st=(.80+hs*.36)*(1.-.45*smoothstep(.17,.0,L))*(1.+.32*smoothstep(.78,.96,L)); float steep=smoothstep(.93,.74,nn.y);
+          vec3 rc=c*(.50+ra*.95)*mix(1.,st,steep)*mix(vec3(.84,.88,1.04),vec3(1.12,1.03,.92),ra); col=mix(col,rc,rk); }
+        col*=1.-vAo.x*vec3(.50,.42,.34);
+        // мокрый песок у воды и сырая земля в дождь
+        float hw=vW.y+(n1.r-.5)*.22,ws=smoothstep(.40,.13,hw)*sa,rain=uWet*(1.-smoothstep(-.1,-.3,vW.y)); col*=1.-.36*ws; col*=1.-rain*mix(.26,.50,clamp(dw+sa+rk,0.,1.));
+        // блики света на дне
+        if(vW.y<.05){ vec2 k1=texture2D(uNz,q*.21+uTime*vec2(.017,.011)).rg,k2=texture2D(uNz,q*.17-uTime*vec2(.013,.019)).ba; float ca=1.-abs(k1.x+k2.x-1.)*3.4,cb=1.-abs(k1.y+k2.y-1.)*3.4; col*=1.+smoothstep(.45,1.,max(ca,cb))*smoothstep(.0,-.35,vW.y)*smoothstep(-5.,-1.2,vW.y)*.75; }
+        diffuseColor.rgb=col;`)
+        .replace('#include <emissivemap_fragment>', `if(rain>.02||ws>.02){ vec3 V=normalize(cameraPosition-vW); float pu=rain*smoothstep(.50,.62,n1.r*.5+n1.b*.5+dw*.10-w.b*.3)*smoothstep(.93,.985,nn.y),fr=pow(1.-max(V.y,0.),3.),rr=pu>.05?ripples(q,uTime)*uRain:0.; float k=max(pu,ws*.42);
+          vec3 rf=mix(uFogC*.62,uFogS*.9,pow(max(dot(reflect(-V,vec3(0.,1.,0.)),uSunDir),0.),8.)*.6); diffuseColor.rgb*=1.-pu*.35; totalEmissiveRadiance+=rf*k*(.10+fr*.75)+uFogC*rr*pu*.30; }`)
+        .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );directLight.color*=vAo.y;'));
     }; return m;
   }
 }
