@@ -44,8 +44,11 @@ export class Terrain {
   }
   // Раскраска без тропы: землю под ногами рисует шейдер с резким живым краем, а под ней нужен чистый цвет травы
   undirt(px, wp) {
-    const { ts } = this, o = new Uint8Array(px), D = [0, 0, 0]; let c = 0; this.dirtC = new THREE.Color('#cfa56a'); for (let i = 0; i < wp.length; i += 4) if (wp[i + 3] > 215) { D[0] += px[i]; D[1] += px[i + 1]; D[2] += px[i + 2]; c++; } if (c < 30) return o; D.forEach((v, i) => D[i] = v / c); this.dirtC.setRGB(D[0] / 255, D[1] / 255, D[2] / 255, THREE.SRGBColorSpace);
-    let L = []; const bad = new Uint8Array(ts * ts); for (let i = 0; i < ts * ts; i++) { const d = wp[i * 4 + 3] / 255; if (d < .012) continue; if (d < .4) for (let q = 0; q < 3; q++) o[i * 4 + q] = clamp((px[i * 4 + q] - D[q] * d) / (1 - d), 0, 255); else { bad[i] = 1; L.push(i); } }
+    const { ts } = this, o = new Uint8Array(px), D = [0, 0, 0], bad = new Uint8Array(ts * ts); let c = 0, L = []; this.dirtC = new THREE.Color('#cfa56a');
+    // одинокие песчаные крапины посреди травы: сквозь траву они видны белёсыми пятнами
+    const ring = [4, 7].flatMap(r => [...Array(8)].map((_, i) => Math.round(Math.sin(i * .785) * r) * ts + Math.round(Math.cos(i * .785) * r))); for (let j = 8; j < ts - 8; j++) for (let i = 8; i < ts - 8; i++) { const q = j * ts + i; if (wp[q * 4 + 1] < 14) continue; let g = 0; for (const d of ring) g += wp[(q + d) * 4] + wp[(q + d) * 4 + 3]; if (g > 2500) L.push(q); } for (const q of L) { bad[q] = 1; wp[q * 4 + 1] = 0; wp[q * 4] = 255; }
+ for (let i = 0; i < wp.length; i += 4) if (wp[i + 3] > 215) { D[0] += px[i]; D[1] += px[i + 1]; D[2] += px[i + 2]; c++; } if (c >= 30) { D.forEach((v, i) => D[i] = v / c); this.dirtC.setRGB(D[0] / 255, D[1] / 255, D[2] / 255, THREE.SRGBColorSpace); }
+    for (let i = 0; i < ts * ts && c >= 30; i++) { const d = wp[i * 4 + 3] / 255; if (d < .012 || bad[i]) continue; if (d < .4) for (let q = 0; q < 3; q++) o[i * 4 + q] = clamp((px[i * 4 + q] - D[q] * d) / (1 - d), 0, 255); else { bad[i] = 1; L.push(i); } }
     for (let g = 0; g < 24 && L.length; g++) { const N = [], F = []; for (const i of L) { let r = 0, a = 0, b = 0, k = 0; for (const d of [1, -1, ts, -ts, ts + 1, ts - 1, 1 - ts, -1 - ts]) { const j = i + d; if (j >= 0 && j < ts * ts && !bad[j]) { r += o[j * 4]; a += o[j * 4 + 1]; b += o[j * 4 + 2]; k++; } } if (k) F.push(i, r / k, a / k, b / k); else N.push(i); } for (let q = 0; q < F.length; q += 4) { const i = F[q]; bad[i] = 0; o[i * 4] = F[q + 1]; o[i * 4 + 1] = F[q + 2]; o[i * 4 + 2] = F[q + 3]; } L = N; } return o;
   }
   // Поле расстояний до линии воды: каждый узел помнит ближайшую точку берега, два прохода туда и обратно
