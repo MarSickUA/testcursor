@@ -51,7 +51,10 @@ for (const r of Object.values(ROOMS)) for (const c of r.cells) { const k = c / N
 const at = (i, k) => i < 0 || k < 0 || i >= N || k >= N ? '' : RM[k * N + i];
 { const F = HT.slice(); for (let k = 0; k < N; k++) for (let i = 0; i < N; i++) if (!at(i, k)) { let h = -9; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (at(i + a, k + b)) h = Math.max(h, HT[(k + b) * N + i + a]); F[k * N + i] = h < -8 ? 0 : h; } HT.set(F); } // скала помнит высоту соседнего пола: по ней считается верх коллайдеров
 
-export function heightAt(x, z) { const i = Math.floor((x + HALF) / C), k = Math.floor((z + HALF) / C); if (i < 0 || k < 0 || i >= N || k >= N) return 0; const c = k * N + i, s = SZ[c]; return s ? HT[c] + s * (z - (k + .5) * C + HALF) : HT[c]; }
+// Помосты: круги [x, z, r, высота] и прямоугольник; клетки с ними помечены, остальные не проверяются
+const UP = new Uint8Array(N * N), step = (c, x, z) => { if (UP[c] === 1) { const d = Math.hypot(x, z + 43.3); return d < 2.75 ? .33 : d < 3.6 ? .16 : 0; } return Math.abs(x - 19.9) < 1.35 && Math.abs(z - 18.2) < 1.85 ? .24 : 0; }; for (const [r, n, x0, x1, z0, z1] of [['M', 1, -3.8, 3.8, -47, -39.6], ['G', 2, 18.3, 21.3, 16.3, 20.1]]) for (const c of ROOMS[r].cells) { const x = cx(c % N), z = cx(c / N | 0); if (x + C / 2 > x0 && x - C / 2 < x1 && z + C / 2 > z0 && z - C / 2 < z1) UP[c] = n; }
+export function heightAt(x, z) { const i = Math.floor((x + HALF) / C), k = Math.floor((z + HALF) / C); if (i < 0 || k < 0 || i >= N || k >= N) return 0; const c = k * N + i, s = SZ[c], h = s ? HT[c] + s * (z - (k + .5) * C + HALF) : HT[c]; return UP[c] ? h + step(c, x, z) : h; }
+export const floorAt = (x, z) => { const h = heightAt(x, z), i = Math.floor((x + HALF) / C), k = Math.floor((z + HALF) / C), c = k * N + i; return UP[c] ? h - step(c, x, z) : h; }; // пол без помостов: от него считается обстановка
 export function roomAt(x, z) { const i = Math.floor((x + HALF) / C), k = Math.floor((z + HALF) / C); return i < 0 || k < 0 || i >= N || k >= N ? '' : RM[k * N + i]; }
 export const roomDist = (r, x, z) => Math.hypot(Math.max(0, Math.abs(x - r.x) - r.hx), Math.max(0, Math.abs(z - r.z) - r.hz));
 // Нижняя кромка пола клетки: от неё растут стены

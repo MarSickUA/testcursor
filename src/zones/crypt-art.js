@@ -1,7 +1,7 @@
 // Обстановка склепа: сборщик деталей и убранство комнат
 import { THREE, G, rng, lerp, clamp, noise, geo, p, merge } from '../core.js';
 import { prop } from '../assets.js';
-import { C, N, TOP, HT, RM, DG, SZ, ROOMS, cx, heightAt, walls, posts, wallAt, rockQuads } from './crypt-map.js';
+import { C, N, TOP, HT, RM, DG, SZ, ROOMS, cx, floorAt as heightAt, walls, posts, wallAt, rockQuads } from './crypt-map.js';
 import { code, stoneMat, decalMat, sticker, joinStickers, TILE } from './crypt-mat.js';
 
 const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _n3 = new THREE.Matrix3(), PI = Math.PI;

@@ -10,7 +10,8 @@ export const X = { uLM: { value: null }, uN: { value: null }, uCutP: { value: ne
 export const code = (mode, y, x = 0, z = 0) => mode + 4 * (floorIx(y) + 16 * (clamp(Math.round((x + 51.2) / .4), 0, 255) + 256 * clamp(Math.round((z + 51.2) / .4), 0, 255)));
 export const LOW = .82, cutK = (x, z) => { const c = X.uCutP.value, d = X.uCutD.value, t = clamp(((x - c.x) * d.x + (z - c.z) * d.y + .9) / 2.4); return t * t * (3 - 2 * t); }; // 0: стена опущена, 1: в полный рост
 const CUTF = `uniform vec3 uCutP;uniform vec2 uCutD;float cutH(vec2 q,float f){return max(uCutP.y,f)+mix(${LOW},8.,smoothstep(-.9,1.5,dot(q-uCutP.xz,uCutD)));}`;
-const _d = new THREE.Vector3(); export function aimCut(y) { const c = G.camera, d = c.getWorldDirection(_d), t = d.y < -.06 ? (y + 1.2 - c.position.y) / d.y : 9; X.uCutP.value.set(c.position.x + d.x * t, y, c.position.z + d.z * t); const l = Math.hypot(d.x, d.z) || 1; X.uCutD.value.set(d.x / l, d.z / l); }
+// В заставках камера смотрит почти вдоль пола: тогда опускать нечего, стены стоят в полный рост
+const _d = new THREE.Vector3(); export function aimCut(y) { const c = G.camera, d = c.getWorldDirection(_d), k = clamp((-d.y - .44) / .16), t = k > 0 ? 2.4 + ((y + 1.2 - c.position.y) / d.y - 2.4) * k : 2.4; X.uCutP.value.set(c.position.x + d.x * t, y, c.position.z + d.z * t); const l = Math.hypot(d.x, d.z) || 1; X.uCutD.value.set(d.x / l, d.z / l); }
 
 export function stoneMat(o = {}, extra = '') {
   const m = mat({ fade: true, soft: .2, rim: .7, ...o }), base = m.onBeforeCompile, key = m.customProgramCacheKey();
