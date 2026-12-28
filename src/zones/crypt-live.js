@@ -61,4 +61,4 @@ export class Pickup {
   drop() { this.done = true; this.o.removeFromParent(); }
 }
 // Светящийся рисунок на полу, который крутится: круги перехода, портал
-export function sigil(tile, x, z, r, c, glow = .8) { const g = sticker(TILE[tile], new THREE.Matrix4(), { c, glow }), o = new THREE.Mesh(g, decalMat()); o.position.set(x, heightAt(x, z) + .07, z); o.scale.set(r * 2, 1, r * 2); o.renderOrder = 1; Z0.add(o); return o; }
+export function sigil(tile, x, z, r, c, glow = .8) { const g = sticker(TILE[tile], new THREE.Matrix4(), { c, glow }), o = new THREE.Mesh(g, decalMat()); o.position.set(x, heightAt(x, z) + .07, z); o.scale.set(r * 2, 1, r * 2); o.renderOrder = 2; Z0.add(o); return o; }

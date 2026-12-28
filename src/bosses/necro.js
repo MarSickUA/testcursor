@@ -14,14 +14,15 @@ import { look } from '../post.js';
 import { noiseTex } from '../terrain.js';
 import { sfx } from '../audio.js';
 import { liveMat, sigil } from '../zones/crypt-live.js';
+import { END, ADD } from '../zones/crypt-mat.js';
 
-const PI = Math.PI, X0 = 0, Z0 = -36.4, R = 9.2, Y = -2.8, COL = ['', '#9a86ff', '#d860ff', '#ff4a78'], EYE = ['', '#8ff4ff', '#e08aff', '#ff4a5a'], RED = '#ff3b4a', END = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'; // центр, радиус и пол зала, цвета магии и глаз по фазам
+const PI = Math.PI, X0 = 0, Z0 = -36.4, R = 9.2, Y = -2.8, COL = ['', '#9a86ff', '#d860ff', '#ff4a78'], EYE = ['', '#8ff4ff', '#e08aff', '#ff4a5a'], RED = '#ff3b4a'; // центр, радиус и пол зала, цвета магии и глаз по фазам
 let K; // бой идёт один на всю игру
 const V = new THREE.Vector3(), W = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(), M4 = new THREE.Matrix4(), CC = new THREE.Color(), phase = m => m.hp > m.max * .66 ? 1 : m.hp > m.max * .33 ? 2 : 3, sm = k => k * k * (3 - 2 * k);
-const glowM = (vs, fs, u, o) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uTime: U.uTime, uN: { value: noiseTex() }, ...u }, vertexShader: vs, fragmentShader: fs + END, ...o });
+const glowM = (vs, fs, u, o) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uTime: U.uTime, uN: { value: noiseTex() }, ...u }, vertexShader: vs, fragmentShader: fs + (o?.blending ? END : ADD), ...o });
 
 defMob('necro', {
-  n: 'Король костей', boss: true, rig: 'necromancer', k: 1.55, look: { dis: '#ffe3a0', rim: 2.4, emissive: '#160a24', glowColor: EYE[1] }, c: { ...SKEL, idle: 'Idle_B', walk: ['Idle_B', 1], run: ['Idle_B', 1], hit: ['Hit_A'], die: ['Death_B'] }, hp: 1800, dmg: 20, spd: 2.7, r: .85, h: 2.6, see: 99, range: 4, wind: .8, cd: 1, xp: 400, und: true, heavy: true, fx: '#e8e4d4', zoom: 1.35, res: { ice: .8 },
+  n: 'Король костей', boss: true, rig: 'necromancer', k: 1.55, look: { dis: '#ffe3a0', rim: 2.4, emissive: '#160a24', glowColor: EYE[1] }, c: { ...SKEL, idle: 'Idle_B', walk: ['Idle_B', 1], run: ['Idle_B', 1], hit: ['Hit_A'], die: ['Death_B'] }, hp: 1800, dmg: 20, spd: 2.7, r: .85, h: 2.6, see: 99, range: 4, wind: .8, cd: 1, xp: 0, und: true, heavy: true, fx: '#e8e4d4', zoom: 1.35, res: { ice: .8 },
   loot: [['soul', 1, 1], ['coin', 40, 40], ['crystal', 4, 4], ['potion', 2, 2]], init(m) { K.staff(m.R); }, ai(m, d, dt, time) { K.ai(m, d, dt, time); }, die(m) { K.fall(m); },
 });
 
@@ -96,7 +97,7 @@ export class King {
   *sweep(m) {
     const f = this.f, n = f === 3 ? 2 : 1; let b = Math.round(this.aim(m) / (PI / 2)) * PI / 2; for (let i = 0; i < n; i++) {
       if (!i) yield* this.blink(m, X0 - Math.sin(b) * 5.4, Z0 - Math.cos(b) * 5.4); const p = G.player, u = (p.x - X0) * Math.cos(b) - (p.z - Z0) * Math.sin(b), g = clamp(u + rand(2.4, 4.6) * (Math.abs(u) > 3 ? -Math.sign(u) : pick([-1, 1])), -5.4, 5.4), o = this.lane[i]; this.cast(m, 'Melee_2H_Attack_Slice', 1.05, { speed: .55 }); o.u.g.value = g / R; o.u.w.value = 1.75 / R; o.u.s.value = -2; this.show(o, X0, Z0, R, 9, { rot: b }); m.rot = b; m.hold = true; yield 1.15;
-      sfx.bones(); quake(.4); this.wv.push({ a: b, g, o, s: -R, v: f === 3 ? 7.4 : 6.2, L: Array.from({ length: 23 }, (_, k) => (k - 11) * .84).filter(u => Math.abs(u - g) > 1.85) }); m.hold = false; if (i < n - 1) yield .55; b += PI / 2 * pick([-1, 1]); } yield f === 3 ? 1.9 : 2.5;
+      sfx.bones(); quake(.4); this.wv.push({ a: b, g, o, s: -R, v: f === 3 ? 7.4 : 6.2, L: Array.from({ length: 27 }, (_, k) => (k - 13) * .7).filter(u => Math.abs(u - g) > 1.85) }); m.hold = false; if (i < n - 1) yield .55; b += PI / 2 * pick([-1, 1]); } yield f === 3 ? 1.9 : 2.5;
   }
   // Костяная клетка вокруг героя: выйти в просвет, пока круг не заполнился
   *cage(m) {
@@ -123,12 +124,12 @@ export class King {
   }
   // ---------- победа: замедление, свет из костей, всё рассыпается
   fall(m) {
-    this.on = this.shield = false; this.over = true; this.co = this.end(m); this.wait = 0; this.ray = null; this.sigK = 0; m.low = true; m.dieT = 2.2; this.dropCage(); for (const o of [this.sec, ...this.lane]) o.visible = false; for (const b of this.B) spark(b.x, b.y, b.z, COL[3], { n: 2, v: .6, up: 1, s: .2, l: .6 }); this.B.length = this.wv.length = 0; for (const b of this.L) b.T = Math.min(b.T, b.t + .1); for (const q of this.sv) if (q.hp > 0 && mobs.includes(q)) hitMob(q, 9999, 0, 0, false, { quiet: true });
-    S.flags.necro = 1; G.save(); G.slowmo = 1.3; quake(1.1); look.flash = .3; sfx.holy(); this.doll?.dispose(); this.doll = null;
+    this.on = this.shield = false; this.over = true; this.co = this.end(m); this.wait = 0; this.ray = null; this.sigK = 0; m.low = true; m.dieT = 2.2; this.dropCage(); for (const o of [this.sec, ...this.lane]) o.visible = false; for (const b of this.B) spark(b.x, b.y, b.z, COL[3], { n: 2, v: .6, up: 1, s: .2, l: .6 }); this.B.length = this.wv.length = 0; for (const b of this.L) b.T = Math.min(b.T, b.t + .1); for (const q of this.sv) if (q.hp > 0 && mobs.includes(q)) { q.D = Object.create(q.D, { xp: { value: 0 } }); hitMob(q, 9999, 0, 0, false, { quiet: true }); }
+    S.flags.necro = 1; S.xp += 400; G.save(); G.slowmo = 1.3; quake(1.1); look.flash = .3; sfx.holy(); this.doll?.dispose(); this.doll = null;
   }
   *end({ x, z }) {
     const y = heightAt(x, z); G.cine({ x, z, y: y + 1.2, dist: 7.5, pitch: .4, yaw: G.cam.yaw, t: 2.6 }); for (let i = 0; i < 26; i++) { spark(x + rand(-.6, .6), y + rand(.2, 1.4), z + rand(-.6, .6), '#ffe9a0', { n: 3, v: .7, up: 3.4, s: .3, l: 1 }); if (i % 6 === 0) { flash(x, y + 1.4, z, '#ffe3a0', 40 + i * 4, 12, .35); vfx.wave(x, z, 2 + i * .12, '#ffe9a0', .5); } yield .1; }
-    look.flash = .6; sfx.level(); quake(1); buzz(200); flash(x, y + 2, z, '#fff0c0', 240, 30, 1.6); spark(x, y + 1, z, '#fff0c0', { n: 120, v: 7, up: 5, s: .5, l: 1.7 }); vfx.wave(x, z, 11, '#fff0c0', 1); this.zone.victory(true); yield .9; G.ui.title('Король повержен', 'Путь домой открыт');
+    look.flash = .6; sfx.level(); quake(1); buzz(200); flash(x, y + 2, z, '#fff0c0', 240, 30, 1.6); spark(x, y + 1, z, '#fff0c0', { n: 120, v: 7, up: 5, s: .5, l: 1.7 }); vfx.wave(x, z, 11, '#fff0c0', 1); this.zone.victory(true); yield .9; G.ui.title('Король повержен', 'Путь домой открыт'); yield 2.6; G.checkLevel(); // опыт уже начислен, но окно уровня ждёт конца сцены
   }
 
   // ---------- кадр
@@ -159,7 +160,7 @@ export class King {
   bones(dt) {
     const o = this.pm, L = this.L; let n = 0; for (let i = L.length - 1; i >= 0; i--) { const b = L[i]; b.t += dt; if (b.t > b.T + b.down) { L[i] = L[L.length - 1]; L.pop(); } }
     for (const b of L) { const k = b.t < b.up ? sm(b.t / b.up) * 1.08 : b.t < b.T ? 1 : 1 - sm(clamp((b.t - b.T) / b.down)); o.setMatrixAt(n++, M4.compose(V.set(b.x, b.y - (1 - k) * 2.5 * b.s, b.z), Q.setFromEuler(E.set(0, b.a, -b.tilt, 'YXZ')), W.setScalar(b.s))); }
-    for (const w of this.wv) for (const u of w.L) { const x = X0 + u * Math.cos(w.a) + w.s * Math.sin(w.a), z = Z0 - u * Math.sin(w.a) + w.s * Math.cos(w.a), k = clamp((R + .1 - dist2(x, z, X0, Z0)) / .9); if (k <= 0 || n >= 90) continue; o.setMatrixAt(n++, M4.compose(V.set(x, Y - (1 - k) * 2.2 + Math.sin(w.s * 3 + u * 2) * .1, z), Q.setFromEuler(E.set(0, w.a - PI / 2 + Math.sin(u * 5) * .4, -.34, 'YXZ')), W.setScalar(.82 + Math.sin(u * 7.3) * .16))); }
+    for (const w of this.wv) for (const u of w.L) { const x = X0 + u * Math.cos(w.a) + w.s * Math.sin(w.a), z = Z0 - u * Math.sin(w.a) + w.s * Math.cos(w.a), k = clamp((R + .1 - dist2(x, z, X0, Z0)) / .9); if (k <= 0 || n >= 90) continue; o.setMatrixAt(n++, M4.compose(V.set(x, Y - (1 - k) * 2.2 + Math.sin(w.s * 3 + u * 2) * .1, z), Q.setFromEuler(E.set(0, w.a - PI / 2 + Math.sin(u * 5) * .4, -.34, 'YXZ')), W.setScalar(1 + Math.sin(u * 7.3) * .2))); }
     o.visible = n > 0; o.count = n; if (n) o.instanceMatrix.needsUpdate = true;
   }
   beams(dt, p, time) {
