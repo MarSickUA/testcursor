@@ -17,7 +17,7 @@ import { fish } from './ui-fish.js';
 
 export { icons, opt };
 const E = {}, gains = {}, B = document.body, cls = (c, on) => tog(B, c, on), wIcon = w => w + (S.gear[w] || 1);
-let toastT, titleT, doneT, wait = '', doneAt = 0, cur = '', lt = 0, ghost = 1, lastHp = 1, hurtAt = 0, bossK = null, bGhost = 1, qk = '', qT = 0, ready = '', hudHero = '', doneQ = [];
+let toastT, titleT, doneT, wait = '', doneAt = 0, cur = '', lt = 0, ghost = 1, lastHp = 1, hurtAt = 0, bossK = null, bGhost = 1, qk = '', qT = 0, ready = '', hudHero = '', doneQ = [], film = false;
 const SKI = { sword: 'k_sword', bow: 'k_bow' };
 
 export const ui = {
@@ -48,7 +48,7 @@ export const ui = {
   // Надписи живут в одном месте экрана, поэтому по одной: название сразу, строка и плашка ждут своей очереди, подсказка гаснет.
   // Имя врага мельче и короче: оно висит посреди боя
   toast(t) {
-    const age = doneAt && performance.now() - doneAt; if (B._named || doneAt && age < 1200) { wait = t; if (!B._named) { clearTimeout(doneT); doneT = setTimeout(endDone, 1200 - age); } return; } if (doneAt) dropDone();
+    const age = doneAt && performance.now() - doneAt; if (B._named || film || doneAt && age < 1200) { wait = t; if (!B._named && !film) { clearTimeout(doneT); doneT = setTimeout(endDone, 1200 - age); } return; } if (doneAt) dropDone();
     const e = $('#toast'); e.textContent = t; e.classList.add('on'); cls('said', true); clearTimeout(toastT); toastT = setTimeout(() => { hush(); toastT = setTimeout(after, 260); }, 1500 + t.length * 26);
   },
   title(n, s) {
@@ -57,7 +57,7 @@ export const ui = {
   },
   loading(n, v = 0) { const e = $('#travel'); if (n && e.hidden) e.lastElementChild.textContent = pick(TIPS); e.hidden = !n; if (n) { e.firstElementChild.textContent = n; e.querySelector('i').style.transform = `scaleX(${v})`; } },
   // Плашка успеха: задание, новая вещь. Очередь, чтобы не затирали друг друга
-  done(head, text, icon) { doneQ.push([head, text, icon]); after(); },
+  done(head, text, icon) { doneQ = doneQ.filter((q, i) => !i && doneAt || q[1] !== text); doneQ.push([head, text, icon]); after(); }, // о том же самом хватит последней новости
   quest(q) { ui.done('Задание выполнено', q.t, 't_main'); sfx.quest(); qT = lt; },
   gain(k, n) { let g = gains[k]; if (!g) { const el = document.createElement('div'); el.innerHTML = img(k) + '<span></span>'; $('#gains').append(el); g = gains[k] = { n: 0, el }; } g.n += n; g.el.lastChild.textContent = `+${g.n}`; clearTimeout(g.t); g.t = setTimeout(() => { g.el.remove(); delete gains[k]; }, 2400); cur = ''; },
   hurt() { E.vig.classList.add('hurt'); setTimeout(() => E.vig.classList.remove('hurt'), 130); }, lowStamina() { restart(E.stb, 'no'); }, lowMana() { restart(E.mpb, 'no'); },
@@ -87,6 +87,7 @@ export const ui = {
 
   // ---------- каждый кадр
   frame() {
+    if (film !== B.classList.contains('cine')) { film = !film; if (film) { hush(); dropDone(); } else after(); } // в кино надписи ждут
     const p = G.player, mh = maxHp(), t = U.uTime.value, dt = clamp(t - lt, 0, .1), hp = S.hp / mh, night = S.tod > .6; lt = t; if (fish.on) fish.frame(dt);
     if (hp < lastHp - .002) hurtAt = t; lastHp = hp; ghost = hp >= ghost ? hp : t - hurtAt > .4 ? Math.max(hp, ghost - dt * .6) : ghost; scale(E.hp, hp); scale(E.hpu, ghost); set(E.hpt, `${Math.ceil(S.hp)} / ${mh}`); tog(E.hpb, 'lo', hp < .3); scale(E.mp, S.mp / maxMp()); scale(E.food, S.food / 100); tog(E.fob, 'lo', S.food < 20); scale(E.st, S.st / 100);
     const xp = (S.xp / xpNeed()).toFixed(2); if (E.me._xp !== xp) E.me.style.setProperty('--xp', E.me._xp = xp); set(E.lvl, S.lvl); set(E.day, `День ${S.day}`); if (E.day._n !== night) { E.day._n = night; E.dayi.setAttribute('href', night ? '#i-moon' : '#i-sun'); } tog(E.vig, 'low', G.low && hp < .25 && !p.dead); cls('magic', S.gear.staff > 0);
@@ -108,11 +109,11 @@ export const ui = {
 const hush = () => { clearTimeout(toastT); $('#toast').classList.remove('on'); cls('said', false); };
 const unname = () => { if (!B._named) return; clearTimeout(titleT); $('#ztitle').classList.remove('on'); cls('named', false); }; // открылось окно: название больше не держим
 // Плашку сбили: если её толком не успели прочесть, она вернётся позже
-const dropDone = () => { if (!doneAt) return; clearTimeout(doneT); $('#done').classList.remove('on'); if (performance.now() - doneAt > 1100) doneQ.shift(); doneAt = 0; };
-const endDone = () => { doneQ.shift(); $('#done').classList.remove('on'); doneT = setTimeout(() => { doneAt = 0; after(); }, 320); };
+const dropDone = () => { if (!doneAt) return; clearTimeout(doneT); $('#done').classList.remove('on'); cls('noted', false); if (performance.now() - doneAt > 1100) doneQ.shift(); doneAt = 0; };
+const endDone = () => { doneQ.shift(); $('#done').classList.remove('on'); doneT = setTimeout(() => { doneAt = 0; cls('noted', false); after(); }, 320); };
 function after() {
-  if (B._named || doneAt || B._said || !$('#modal').hidden) return; if (wait) { const t = wait; wait = ''; ui.toast(t); return; } const e = $('#done'), q = doneQ[0]; if (!q) return;
-  doneAt = performance.now(); e.innerHTML = `${icons[q[2]] ? img(q[2]) : ''}<div><b></b><span></span></div>`; $('b', e).textContent = q[0]; $('span', e).textContent = q[1]; e.classList.add('on'); doneT = setTimeout(endDone, 2300);
+  if (B._named || film || doneAt || B._said || !$('#modal').hidden) return; if (wait) { const t = wait; wait = ''; ui.toast(t); return; } const e = $('#done'), q = doneQ[0]; if (!q) return;
+  doneAt = performance.now(); e.innerHTML = `${icons[q[2]] ? img(q[2]) : ''}<div><b></b><span></span></div>`; $('b', e).textContent = q[0]; $('span', e).textContent = q[1]; e.classList.add('on'); cls('noted', true); doneT = setTimeout(endDone, 2300);
 }
 const facts = L => L.map(([n, v]) => `<div class="card"><b>${v}</b>${n}</div>`).join('');
 // Значки и счётчики кнопок: только когда что-то сменилось
