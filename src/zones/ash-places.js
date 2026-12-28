@@ -11,7 +11,7 @@ import { sfx } from '../audio.js';
 import { V, RING, POOL, ISLET, FORT, ALTAR, CAMP, GEYSERS, CAGE, NEST, BRIDGES, STONES, SLABS, RIVERS } from './ash-map.js';
 import { lavaL, makeSpouts } from './ash-lava.js';
 import { fang, ribs, skull, bridge, slab, altar, stormGem, nest, egg, geyser, vent, tablet } from './ash-flora.js';
-import { veins } from './ash-mobs.js';
+import { veins } from './ash-lava.js';
 const PI = Math.PI;
 
 // Надписи: из них складывается история дракона

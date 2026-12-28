@@ -101,3 +101,12 @@ export function makeSpouts(group, n) {
     fragmentShader: `varying vec2 v;varying vec3 w,nn;uniform sampler2D uAC;uniform float uTime;uniform vec3 uL;${FOG}void main(){float a=texture2D(uAC,vec2(v.x*.5,v.y*.35-uTime*1.5)).b,b=texture2D(uAC,vec2(v.x,v.y*.7-uTime*2.4)).b,k=smoothstep(.3,.62,a*.6+b*.5-v.y*.28);k*=smoothstep(1.,.65,v.y)*(.45+.55*abs(normalize(nn).z));vec3 c=mix(vec3(.72,.86,.9),vec3(1.05),b)*uL;gl_FragColor=vec4(applyFog(c,w-cameraPosition,cameraPosition.y),k*.9);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` });
   const o = new THREE.InstancedMesh(g, m, n); o.frustumCulled = false; o.renderOrder = 4; o.count = 0; group.add(o); return o;
 }
+
+// Раскалённые трещины поверх обычного материала: рисунок плит ложится по координатам модели. k: частота, w: ширина шва; m.vein.value = яркость
+// eye: вершины с альфой -1 это глаза без трещин, m.eye.value закрывает их веком (0) или открывает (1)
+export function veins(m, k = .5, w = .12, power = 1, eye) {
+  const prev = m.onBeforeCompile, key = m.customProgramCacheKey(), u = m.vein = { value: power }, ue = m.eye = { value: 1 }; m.customProgramCacheKey = () => `${key}v${k}_${w}${eye ? 'e' : ''}`;
+  m.onBeforeCompile = s => { prev(s); Object.assign(s.uniforms, { uAC: { value: crackTex() }, uVein: u, uEye: ue }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAP,vAN;').replace('#include <fog_vertex>', '#include <fog_vertex>\nvAP=position;vAN=normal;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAP,vAN;uniform sampler2D uAC;uniform float uVein,uTime,uEye;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      { vec3 an=abs(vAN); vec2 q=an.y>max(an.x,an.z)?vAP.xz:an.x>an.z?vAP.zy:vAP.xy; float ln=1.-smoothstep(${(w * .15).toFixed(3)},${w.toFixed(3)},texture2D(uAC,q*${k.toFixed(3)}).r),pu=.78+.22*sin(uTime*2.4+vAP.y*4.); ${eye ? 'if(vColor.a<-.5){ln=0.;diffuseColor.rgb=mix(vec3(.06,.01,.014),diffuseColor.rgb,uEye);}' : ''} diffuseColor.rgb*=1.-ln*.5*min(1.,uVein); totalEmissiveRadiance+=mix(vec3(1.1,.1,.01),vec3(2.9,.8,.12),ln)*ln*pu*uVein; }`); }; return m;
+}

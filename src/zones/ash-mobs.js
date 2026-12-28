@@ -5,18 +5,10 @@ import { S } from '../data.js';
 import { ring, spark, quake } from '../fx.js';
 import { vfx } from '../vfx.js';
 import { sfx } from '../audio.js';
-import { crackTex } from './ash-lava.js';
+import { veins } from './ash-lava.js';
 import { flame, flames, puddle } from './ash-fire.js';
 import { limb } from './ash-flora.js';
 const { ico, oct, sph, cone } = geo, PI = Math.PI;
-
-// Раскалённые трещины поверх обычного материала: рисунок плит ложится по координатам модели. k: частота, w: ширина шва; m.vein.value = яркость
-export function veins(m, k = .5, w = .12, power = 1) {
-  const prev = m.onBeforeCompile, key = m.customProgramCacheKey(), u = m.vein = { value: power }; m.customProgramCacheKey = () => `${key}v${k}_${w}`;
-  m.onBeforeCompile = s => { prev(s); Object.assign(s.uniforms, { uAC: { value: crackTex() }, uVein: u }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAP,vAN;').replace('#include <fog_vertex>', '#include <fog_vertex>\nvAP=position;vAN=normal;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAP,vAN;uniform sampler2D uAC;uniform float uVein,uTime;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      { vec3 an=abs(vAN); vec2 q=an.y>max(an.x,an.z)?vAP.xz:an.x>an.z?vAP.zy:vAP.xy; float ln=1.-smoothstep(${(w * .15).toFixed(3)},${w.toFixed(3)},texture2D(uAC,q*${k.toFixed(3)}).r),pu=.78+.22*sin(uTime*2.4+vAP.y*4.); diffuseColor.rgb*=1.-ln*.5*min(1.,uVein); totalEmissiveRadiance+=mix(vec3(1.1,.1,.01),vec3(2.9,.8,.12),ln)*ln*pu*uVein; }`); }; return m;
-}
 
 // ---------- магмовая жижа: корка с трещинами, при смерти лужа огня
 const magmaG = () => { const b = p(ico(.66, 4), '#ff5a14', [0, .46, 0], [0, 0, 0], [1.05, .82, 1], { top: '#40343a', jit: .16 }), c = b.attributes.color, q = b.attributes.position; for (let i = 0; i < c.count; i++) { const k = clamp(1 - (q.getY(i) - .02) / .3); c.setXYZW(i, .035 + k * .9, .026 + k * .1, .03 + k * .005, 1 - k * .9); } return merge([b, ...[[0, .92, -.1, .24], [.32, .74, -.22, .2], [-.34, .72, -.16, .21], [.1, .7, -.46, .18]].map(([x, y, z, r], i) => p(cone(r, r * 2.4, 5), '#2a242c', [x, y, z], [-.5 + z, i, -x * 1.4], [1, 1, 1], { top: '#7c707c', flat: true })), ...[1, -1].map(s => p(sph(.095, 8, 6), '#ffe07a', [s * .23, .58, .56], [0, 0, s * .5], [1.25, .8, .6], { glow: 1, top: '#fff6c8' })), p(sph(.1, 8, 5), '#ffb02a', [0, .34, .62], [0, 0, 0], [1.7, .55, .5], { glow: 1 })]); };
