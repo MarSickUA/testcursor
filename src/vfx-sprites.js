@@ -50,13 +50,13 @@ class Layer {
   }
   clear() { this.a.fill(0); this.b.clearUpdateRanges(); this.b.addUpdateRange(0, this.a.length); this.b.needsUpdate = true; this.end = this.l = this.was = this.i = 0; this.lo = 1e9; this.hi = -1; }
 }
-export let SOFT, GLOW; export const WARM = { n: 4 }; // пока n > 0, все слои эффектов «видимы» пустыми, чтобы шейдеры собрались до боя. vfx.update взводит снова при смене качества
+export let SOFT, GLOW; export const WARM = { n: 4 }; // пока n > 0, все слои эффектов «видимы» пустыми, чтобы шейдеры собрались до боя. Считает нарисованные кадры render() в post.js, vfx.update взводит снова при смене качества
 export function initSprites() { uni.uMap.value = atlas(); SOFT = new Layer(72, 420, 4); GLOW = new Layer(200, 900, 5); }
 export function put(L, cell, x, y, z, vx, vy, vz, life, s0, s1, A, B, o) { const k = L.nl + L.i; L.i = (L.i + 1) % L.nr; L.write(k, cell, x, y, z, vx, vy, vz, life, s0, s1, A, B, o); if (k < L.lo) L.lo = k; if (k > L.hi) L.hi = k; const e = T + life + (o.de || 0); if (e > L.end) L.end = e; }
 export function live(L, cell, x, y, z, s, A, B, al, o) { if (L.l >= L.nl) return; const k = L.l++; L.write(k, cell, x, y, z, 0, 0, 0, 0, s, s, A, B, o); L.a[k * N + 23] = al; }
 const amb = uni.uAmb.value;
 // Раз в кадр после всех эффектов
-export function updateSprites(dt) { T += dt; uni.uT.value = T; if (WARM.n > 0) WARM.n--; const l = env.light, n = env.night; amb.copy(env.skyLight).multiplyScalar(.34 + l * .3).lerp(env.sunColor, .28 * l); amb.multiplyScalar(1.05 - n * .28); SOFT.flush(); GLOW.flush(); }
+export function updateSprites(dt) { T += dt; uni.uT.value = T; const l = env.light, n = env.night; amb.copy(env.skyLight).multiplyScalar(.34 + l * .3).lerp(env.sunColor, .28 * l); amb.multiplyScalar(1.05 - n * .28); SOFT.flush(); GLOW.flush(); }
 export function clearSprites() { SOFT.clear(); GLOW.clear(); T = 0; }
 export const clock = () => T, few = n => Math.ceil(G.low ? n * .5 : n); // на слабом телефоне частиц вдвое меньше
 export const any = c => c + (Math.random() * 4 | 0); // случайный из четырёх видов: пламя, дым, руна

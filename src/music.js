@@ -1,5 +1,5 @@
 // Музыка: темы записаны аккордами и нотами, играют голоса из music-synth. Ноты ставятся вперёд по часам звука, поэтому рывки картинки музыке не мешают
-//   THEMES[имя] = { bpm, m: долей в такте, sw: качание восьмых (.5 ровно), form: порядок частей, loop: откуда повторять, one: сыграть один раз, S: {A: аккорды по тактам, 'Em7.A7' = пополам}, T: дорожки }
+//   THEMES[имя] = { bpm, m: долей в такте, sw: качание восьмых (.5 ровно), form: порядок частей, loop: откуда повторять, one: сыграть один раз, go: без тишины между кругами (в бою её нет и так), S: {A: аккорды по тактам, 'Em7.A7' = пополам}, T: дорожки }
 //   Часть 'A2': буква выбирает аккорды и мелодию, цифра насыщенность. Дорожка звучит, если имя части подходит под on
 //   Дорожка: v голос, g громкость, pan, e посыл в эхо, rel хвост с, len длина в долях, fight: только в бою, tr сдвиг полутонов и одно из:
 //     p узор по нотам аккорда: 0 бас, 1.. ступени вверх от lo, '-' пауза, '!' акцент, шаг u долей   |   h весь аккорд вокруг ноты c
@@ -34,6 +34,11 @@ export const THEMES = {
     { v: 'kalimba', n: { A: 'A4,1 D5 E5,.5 F5,1.5 | Bb5,1.5 A5,.5 F5,1 D5 | G5,1.5 F5,.5 E5,1 D5 | E5,3 A4,1 | D5,1 F5 A5,1.5 Bb5,.5 | D6,1.5 Bb5,.5 A5,2 | G5,1 F5 E5 C#5 | D5,3 -,1' }, g: 1.3, e: .5, pan: .15, on: /A/ },
     { v: 'flute', n: { B: 'A4,2 C5,1 F5 | E5,1.5 D5,.5 C5,2 | Bb4,1 D5 G5,1.5 F5,.5 | D5,4 | D5,1 F5 Bb5,1.5 A5,.5 | C6,1.5 A5,.5 F5,2 | G5,1 F5 D5 Bb4 | C#5,2 A4,1 E5' }, g: 0.48, e: .45, pan: .1, on: /B/ },
     { v: 'glass', p: '- - - - 6 - - - - - - 7 - - - -', u: .5, lo: 65, g: 0.5, e: .5, pan: .35 }, { d: { boom: 'x..x............|................' }, u: .25, g: 0.75 }, ...FIGHT] },
+  // Багровая ночь: набат, сердцебиение и главная тема, сломанная в миноре
+  blood: { bpm: 92, m: 4, go: 1, form: ['C0', 'A0', 'B1', 'A1'], loop: 0, S: { A: 'Dm Dm Bb A7 Dm Dm/F Eb A7', B: 'Gm Dm Eb Dm Bb Gm Edim A7', C: 'Dm Eb/D Dm Eb/D' }, T: [
+    { v: 'tuba', p: '0! - - - 0 - 1 -', u: .5, lo: 50, g: .5 }, { v: 'low', h: 1, c: 51, g: .4, rel: .8 }, { v: 'bell', p: '1 - - - - - - -', u: 1, lo: 74, g: 1.1, e: .4, pan: -.2 }, { v: 'stab', p: '0 0 - 0 0 - 0 0', u: .5, lo: 50, g: .32, pan: .1 },
+    { v: 'horn', n: { A: 'A3,1 D4 E4,.5 F4,1.5 | A4,2 F4,1 D4 | Bb4,1.5 A4,.5 F4,1 D4 | C#4,3 A3,1 | D4,1 F4 A4,1.5 G4,.5 | F4,2 D4 | G4,1 Bb4 G4 Eb4 | C#4,2 E4' }, g: .8, e: .2, pan: .08 }, { v: 'chant', n: { B: 'D5,3 Bb4,1 | A4,4 | Bb4,2 G4 | F4,4 | D5,2 F5 | D5 Bb4 | G4 Bb4 | A4 C#5' }, g: .55, rel: .7, e: .3 }, { v: 'violin', n: { A: 'A4,1 D5 E5,.5 F5,1.5 | A5,2 F5,1 D5 | Bb5,1.5 A5,.5 F5,1 D5 | C#5,3 A4,1 | D5,1 F5 A5,1.5 G5,.5 | F5,2 D5 | G5,1 Bb5 G5 Eb5 | C#5,2 E5' }, g: .5, e: .2, pan: -.15, on: /A1/ },
+    { d: { boom: 'X..x............', taiko: '........x.....x.|........x..x..xx', rim: '....x.......x...' }, u: .25, g: .55 }, { d: { gong: 'x' }, once: 1, g: .5 }, ...FIGHT] },
   crypt: { bpm: 58, m: 4, form: ['A0', 'B1', 'A1', 'C0'], loop: 0, S: { A: 'Dm Eb/D Dm C#dim Gm/D Dm Bb A7', B: 'Bb F Gm Dm Eb Bb Gm A7', C: 'Dm Eb/D Dm Eb/D' }, T: [
     { v: 'low', h: 1, c: 50, g: 0.36, rel: 1.6 }, { v: 'organ', p: '0 - - -', u: 1, lo: 50, len: 3.9, g: .2, rel: .8 }, { v: 'harp', p: '0 - 3 - 4 - 5 -', u: .5, lo: 50, g: 0.52, e: .4, pan: -.25, on: /A1|B/ }, { v: 'choir', h: 1, c: 65, g: .22, rel: 1.6, on: /B|C/ },
     { v: 'bell', n: { A: '-,1 A5 D6,2 | -,1 Bb5 G5,2 | -,1 A5 F5,2 | E5,3 -,1 | -,1 D6 Bb5,2 | A5,1 F5 D5,2 | -,1 F5 Bb5 A5 | C#5,1 E5 A5,2' }, g: 1.2, e: .55, pan: .2 }, { v: 'cello', n: { B: 'D4,3 F4,1 | C4,3 A3,1 | Bb3,2 D4 | A3,4 | G3,2 Bb3 | D4 F4 | G4,1.5 F4,.5 D4,1 Bb3 | C#4,2 E4' }, g: 0.66, e: .3, pan: -.05 },
@@ -113,7 +118,7 @@ export class Player {
     if (!T.boss && !T.one && this.pos[name] !== undefined) q.i = this.pos[name]; this.next(q, q.t0); this.L.push(q);
   }
   pan(n, v, to, q) { if (v && this.c.createStereoPanner) { const p = this.c.createStereoPanner(); p.pan.value = v; n.connect(p); p.connect(to); q.nodes.push(p); } else n.connect(to); }
-  next(q, t) { const T = q.T; if (++q.i >= T.form.length) { if (T.one) { q.end = t; return; } q.i = T.loop || 0; if (!T.boss && q.ev.length) t += REST; } const x = expand(q.name, T.form[q.i]); q.ev = x.ev; q.len = x.len; q.p = 0; q.t0 = t; }
+  next(q, t) { const T = q.T; if (++q.i >= T.form.length) { if (T.one) { q.end = t; return; } q.i = T.loop || 0; if (!T.boss && !T.go && !this.heat && q.ev.length) t += REST; } const x = expand(q.name, T.form[q.i]); q.ev = x.ev; q.len = x.len; q.p = 0; q.t0 = t; }
   tick() {
     const now = this.c.currentTime; for (let i = this.L.length - 1; i >= 0; i--) {
       const q = this.L[i], spb = 60 / q.T.bpm; if (q.off && now > q.off) { q.nodes.forEach(n => n.disconnect()); this.L.splice(i, 1); continue; } if (q.off) continue;

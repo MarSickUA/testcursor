@@ -2,6 +2,7 @@
 // Свечение: порог с мягким коленом и пределом (cap), поэтому костёр ночью светится, а не выжигает кадр; на уже ярких местах оно слабеет
 import { THREE, G, U, TONE, clamp } from './core.js';
 import { env } from './sky.js';
+import { WARM } from './vfx-sprites.js';
 
 const V = 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), sc = new THREE.Scene(); let R, rt, mips = [], quad, M = {}, ok = false, w = 0, h = 0;
 // Настройки можно менять на ходу (локация, бой, урон). bloom: сила, thr: порог яркости, vig: виньетка, sat: насыщенность, tint: общий оттенок, rays: лучи солнца
@@ -34,7 +35,7 @@ export function sizePost(W, H) {
 const pass = (m, to) => { quad.material = m; R.setRenderTarget(to); R.render(sc, cam); };
 const _s = new THREE.Vector3(), _d = new THREE.Vector3();
 export function render() {
-  const on = ok && !G.low && !G.noPost; if (!on) { R.setRenderTarget(null); R.render(G.scene, G.camera); return; }
+  if (WARM.n > 0) WARM.n--; const on = ok && !G.low && !G.noPost; if (!on) { R.setRenderTarget(null); R.render(G.scene, G.camera); return; }
   R.getDrawingBufferSize(_s); sizePost(_s.x, _s.y); R.setRenderTarget(rt); R.render(G.scene, G.camera); const ac = R.autoClear, sh = R.shadowMap.autoUpdate, info = R.info.autoReset; R.info.autoReset = false; R.shadowMap.autoUpdate = false; R.autoClear = false;
   M.bright.uniforms.t.value = rt.texture; M.bright.uniforms.px.value.set(1 / w, 1 / h); M.bright.uniforms.thr.value = look.thr; M.bright.uniforms.cap.value = look.cap; pass(M.bright, mips[0]);
   for (let i = 1; i < mips.length; i++) { M.down.uniforms.t.value = mips[i - 1].texture; M.down.uniforms.px.value.set(1 / mips[i - 1].width, 1 / mips[i - 1].height); pass(M.down, mips[i]); }

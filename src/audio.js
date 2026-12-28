@@ -96,6 +96,7 @@ function call(name, a) {
   if (name === 'victory') return music('victory'); const h = performance.now() - H.t < 40 ? H.m : null; if (h && o.x === undefined && /^(hit|crit|die|roar)$/.test(name)) { o.x = h.x; o.z = h.z; }
   if (name === 'hit' || name === 'crit') { m ||= h ? matOf(h) : 'flesh'; if (!SFX['hit:' + m]) m = 'flesh'; if (name === 'crit') { fire('crit', o); o.v = (o.v ?? 1) * .7; } return fire('hit:' + m, o); }
   if (name === 'die') { fire('die', o); const q = h && matOf(h); if (q === 'bone') fire('bones', { ...o, v: .8 }); else if (q === 'slime') fire('splat', { ...o, v: .8 }); return; }
+  if (name === 'bow' && G.player?.draw >= .5) name = 'bowmax'; // тетива натянута до конца
   if (name === 'step') { m ||= ground(); return fire(SFX['step:' + m] ? 'step:' + m : 'step:grass', o); }
   if (name === 'talk') { o.r = .74 + hash(m || '') * .62; o.v ??= .85; } if (name === 'loot' || name === 'coin') { const c = chain[name] ||= { t: 0, n: 0 }, t = C.currentTime; c.n = t - c.t < .7 ? Math.min(c.n + 1, 7) : 0; c.t = t; o.r = 2 ** (LADDER[c.n] / 12); }
   return fire(ALIAS[name] || name, o);
@@ -127,7 +128,7 @@ export function ambience(q) {
   if (z !== zone) { zone = z; for (const t of { isle: ['day', 'night'], crypt: ['crypt', 'necro'], ash: ['ash', 'wyvern'], cave: ['cave', 'queen'] }[z] || []) load(t); }
   if (!M) { M = {}; import('./mobs.js').then(m => { M = m; }).catch(() => {}); } const b = q.boss && M.boss?.(), over = b && (b.st === 'sleep' || b.hp <= 0), bs = q.boss && !over ? q.boss : null; if (b && !over) foe = b; else if (foe) { if (foe.hp <= 0 && !p?.dead) music('victory'); foe = null; } // спящий босс ещё не бой, а победа звучит сразу, как он упал
   if (!!p?.dead !== dead) { dead = !!p?.dead; if (dead) { fire('dead', { at: .25 }); force = null; } }
-  if (q.fight && !bs) cold = now; heat = !dead && now - cold < 3.2 ? 1 : 0; const ni = isle && (want === 'night' ? n > .35 : n > .6); want = dead ? null : bs ? THEMES[bs] ? bs : 'guardian' : isle ? ni ? 'night' : 'day' : THEMES[z] ? z : 'crypt';
+  if (q.fight && !bs) cold = now; heat = !dead && now - cold < 3.2 ? 1 : 0; const ni = isle && (want === 'night' || want === 'blood' ? n > .35 : n > .6); want = dead ? null : bs ? THEMES[bs] ? bs : 'guardian' : isle ? ni ? Z.sky === 'blood' ? 'blood' : 'night' : 'day' : THEMES[z] ? z : 'crypt';
   // помещение и приглушение: мало жизни, гибель, меню
   const low = !dead && p && S.hp > 0 && S.hp < maxHp() * .25, menu = G.ui?.paused; reverb(z === 'crypt' ? 'crypt' : z === 'cave' ? 'cave' : out && wind > .45 ? 'hills' : '', z === 'crypt' ? .42 : z === 'cave' ? .5 : clamp((wind - .45) * .5, 0, .2)); slow(B.lp.frequency, dead ? 420 : low ? 1300 : menu ? 2600 : 19000, .25);
   if (low && !menu && now > beatT) { beatT = now + .92; fire('heart', { v: 1 }); }
