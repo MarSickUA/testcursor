@@ -22,6 +22,7 @@
 <div id="hud">
   <div id="stats">
     <div class="bar hp"><i></i><span></span></div>
+    <div class="bar mp"><i></i></div>
     <div class="bar food"><i></i></div>
     <div class="bar st"><i></i></div>
     <div id="xp"><b id="lvl">1</b><div><i></i></div></div>
@@ -33,15 +34,21 @@
   <button id="use"></button>
   <div id="joy"><i></i></div>
   <div id="pads">
-    <button id="hit" aria-label="Удар"><img alt=""></button>
+    <button id="hit" aria-label="Удар"><img alt=""><span hidden></span></button>
+    <button id="skill" aria-label="Сильный приём"><i></i><span></span></button>
+    <button id="swap" aria-label="Сменить оружие" hidden><img alt=""></button>
+    <button id="spell" aria-label="Сменить стихию" hidden></button>
     <button id="roll" aria-label="Кувырок"><svg viewBox="0 0 24 24"><path d="M4 13a8 8 0 0 1 14-5.3M20 11a8 8 0 0 1-14 5.3M18.5 3v5h-5M5.5 21v-5h5"/></svg></button>
     <button id="eat" aria-label="Съесть"><img alt=""><span></span></button>
     <button id="heal" aria-label="Перевязать раны"><img alt=""><span></span></button>
+    <button id="mana" aria-label="Выпить зелье маны"><img alt=""><span></span></button>
     <button id="bag" aria-label="Рюкзак"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0v10a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2zM9.5 5V3.5h5V5M6 13h12M10 13v3h4v-3"/></svg></button>
   </div>
   <div id="place"><button data-p="x">Готово</button><button data-p="r">Повернуть</button><button data-p="ok" class="go">Поставить</button></div>
 </div>
 <div id="toast" role="status"></div>
+<div id="ztitle"></div>
+<div id="travel" hidden><b></b><div><i></i></div></div>
 
 <section id="sheet" hidden><div class="panel"><header><nav></nav><button class="x" aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button></header><div id="body"></div></div></section>
 <section id="modal" hidden><div class="panel"></div></section>

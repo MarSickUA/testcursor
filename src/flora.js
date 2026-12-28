@@ -1,0 +1,31 @@
+// Геометрия растений и камней: то, что растёт на земле и рисуется инстансами (см. nodes.js)
+import { THREE, geo, p, merge } from './core.js';
+const { sph, ico, cyl, cone, oct } = geo, PI = Math.PI;
+
+const blob = (r, c, top, pos, scl, seed, sway = 1) => p(ico(r, 2), c, pos, [0, seed, 0], scl, { top, jit: .38, seed, sway });
+// Длинный лист, видимый с обеих сторон: a поворот, len длина, w ширина, up начальный наклон, bend на сколько прогнётся к концу
+export function leaf({ a = 0, len = 2, w = .3, up = .5, bend = 1.4, at = [0, 0, 0], c = '#2f7d33', top = '#9ed052', sway = 1, n = 6, fold = .32 }) {
+  const P = [], C = [], S = [], c0 = new THREE.Color(c), c1 = new THREE.Color(top), row = []; let d = .05, h = 0; for (let k = 0; k <= n; k++) { const t = k / n, ang = up - bend * t, wd = w * Math.sin(Math.PI * Math.min(.97, .12 + t * .86)) ** .8; row.push([d, h, wd, t]); d += Math.cos(ang) * len / n; h += Math.sin(ang) * len / n; }
+  const ca = Math.cos(a), sa = Math.sin(a), put = ([d, h, wd, t], s) => { const y = h - Math.abs(s) * wd * fold, q = s * wd; P.push(at[0] + ca * d - sa * q, at[1] + y, at[2] + sa * d + ca * q); const k = t * .75 + (s ? 0 : .25); C.push(c0.r + (c1.r - c0.r) * k, c0.g + (c1.g - c0.g) * k, c0.b + (c1.b - c0.b) * k, 1); S.push(sway * (.3 + t)); };
+  for (let k = 0; k < n; k++) for (const s of [1, -1]) { const A = row[k], B = row[k + 1], q = [[A, 0], [B, 0], [B, s], [A, 0], [B, s], [A, s]]; for (const [r, e] of q) put(r, e); for (const [r, e] of [q[0], q[2], q[1], q[3], q[5], q[4]]) put(r, e); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); const N = g.attributes.normal; for (let i = 0; i < N.count; i++) { const y = Math.abs(N.getY(i)); N.setXYZ(i, N.getX(i) * .5, y * .7 + .4, N.getZ(i) * .5); } g.setAttribute('color', new THREE.Float32BufferAttribute(C, 4)); g.setAttribute('sway', new THREE.Float32BufferAttribute(S, 1)); return g;
+}
+export const NODE_GEO = {
+  oak: () => merge([
+    p(cyl(.17, .36, 2.3, 8), '#6b4226', [0, 1.1, 0], [0, 0, .05], [1, 1, 1], { top: '#96653c' }), p(cyl(.07, .13, 1.2, 6), '#7d5230', [.45, 2.1, .1], [0, 0, -.9]),
+    ...[0, 1, 2, 3].map(i => p(cone(.17, .8, 5), '#6b4226', [Math.cos(i * 1.6) * .32, .15, Math.sin(i * 1.6) * .32], [Math.sin(i * 1.6) * -.9, 0, Math.cos(i * 1.6) * .9])),
+    blob(1.35, '#2f7a35', '#8fd048', [0, 3.3, 0], [1.1, .85, 1.1], 1), blob(.95, '#2c7033', '#7cc443', [1.05, 2.75, .3], [1, .8, 1], 2), blob(.9, '#2a6c33', '#78bf42', [-.95, 2.9, -.35], [1, .8, 1], 3), blob(.8, '#358038', '#a5dd55', [.1, 4.15, -.1], [1.1, .8, 1.1], 4), blob(.75, '#2a6c33', '#78bf42', [-.1, 2.7, 1], [1, .75, 1], 5)]),
+  pine: () => merge([p(cyl(.13, .3, 2, 7), '#54351f', [0, .9, 0], [0, 0, 0], [1, 1, 1], { top: '#7a5133' }),
+    ...[0, 1, 2, 3].map(i => p(cone(1.5 - i * .33, 1.75 - i * .15, 9), '#17513f', [0, 1.95 + i * .98, 0], [.04 * (i % 2 ? 1 : -1), i, 0], [1, 1, 1], { top: i === 3 ? '#78c08a' : '#3c9463', jit: .2, seed: i, sway: .5 + i * .3 }))]),
+  palm: () => { const L = []; let x = 0, y = 0; for (let i = 0; i < 7; i++) { L.push(p(cyl(.13 - i * .007, .17 - i * .007, .62, 7), i % 2 ? '#a87f50' : '#94693f', [x, y + .3, 0], [0, 0, -.07 * i], [1, 1, 1], { sway: i * .1 })); x += Math.sin(.07 * i) * .55; y += .54; }
+    for (let i = 0; i < 10; i++) L.push(leaf({ a: i / 10 * PI * 2 + (i % 2) * .15, len: 2.5 - (i % 2) * .35, w: .42, up: .5 - (i % 2) * .16, bend: 1.75, at: [x, y + .1, 0], c: i % 2 ? '#2f7d33' : '#3a8f38', top: '#a5d957', sway: 1.1 }));
+    for (let i = 0; i < 3; i++) L.push(p(sph(.16, 8, 6), '#6d4326', [x + Math.cos(i * 2.1) * .2, y - .1, Math.sin(i * 2.1) * .2])); return merge(L); },
+  rock: () => merge([p(ico(1, 2), '#645f66', [0, .45, 0], [0, 0, 0], [1.05, .85, .95], { top: '#c3bcae', jit: .75, flat: true }), p(ico(.5, 1), '#5c5860', [.85, .15, .35], [0, 1, 0], [1, .8, 1], { top: '#aaa398', jit: .6, flat: true, seed: 5 }), p(sph(.35, 8, 5), '#5b9a3a', [-.2, 1.12, -.1], [0, 0, 0], [1.6, .32, 1.3], { top: '#93c94a' })]),
+  ore: () => merge([p(ico(1, 2), '#4d474f', [0, .5, 0], [0, 0, 0], [1, .95, 1], { top: '#8c8380', jit: .8, flat: true, seed: 9 }), ...[0, 1, 2, 3, 4, 5, 6].map(i => { const a = i * 2.4, y = .3 + (i % 4) * .24, r = .92 - Math.abs(y - .5) * .5; return p(oct(.22), '#b04e20', [Math.cos(a) * r, y, Math.sin(a) * r], [a, i, 0], [1, 1.2, 1], { top: '#ff9a4d', flat: true }); })]),
+  crystal: () => merge([...[[0, 0, 0, 1.9, .34], [.45, .1, -.45, 1.2, .24], [-.4, .25, .42, 1.35, .25], [.1, .5, -.1, .9, .2], [-.15, -.45, .2, 1, .2]].map(([x, z, t, h, r], i) => { const a = [x, h * .42, z]; return p(cyl(r * .72, r, h * .75, 6), '#5a35c4', a, [z * .7, i, -x * .9 + t * .1], [1, 1, 1], { top: '#b48cff', flat: true }); }),
+    ...[[0, 0, 0, 1.9, .34], [.45, .1, 0, 1.2, .24], [-.4, .25, 0, 1.35, .25], [.1, .5, 0, .9, .2], [-.15, -.45, 0, 1, .2]].map(([x, z, , h, r], i) => p(cone(r * .73, h * .28, 6), '#b48cff', [x * (1 + h * .32), h * .87, z * (1 + h * .3)], [z * .7, i, -x * .9], [1, 1, 1], { top: '#f3e6ff', flat: true })), p(ico(.6, 1), '#3d3556', [0, 0, 0], [0, 0, 0], [1.3, .4, 1.3], { flat: true, jit: .5 })]),
+  bush: () => merge([blob(.6, '#2a6b34', '#6fbd48', [0, .45, 0], [1.15, .85, 1.15], 11, .6), blob(.42, '#2a6b34', '#7fc94c', [.5, .32, .2], [1, .85, 1], 12, .6), ...[...Array(11)].map((_, i) => p(sph(.09, 7, 5), '#c21f45', [Math.cos(i * 2.4) * (.35 + i % 3 * .14), .5 + (i % 4) * .13, Math.sin(i * 2.4) * (.35 + i % 3 * .14)], [0, 0, 0], [1, 1, 1], { top: '#ff6d7f', sway: .6 }))]),
+  fiber: () => merge([...Array(13)].map((_, i) => { const a = i * 2.4, r = .08 + i * .018; return p(cone(.05, 1.15 - (i % 3) * .2, 4), '#8d9a3c', [Math.cos(a) * r * 1.6, .5, Math.sin(a) * r * 1.6], [Math.sin(a) * .32, 0, -Math.cos(a) * .32], [1, 1, 1], { top: '#f2eb9a', sway: 1.6 }); })),
+  deco: () => merge([[0, 0, '#ffd84d'], [.35, .2, '#ff8fb0'], [-.25, .32, '#ffffff'], [.12, -.36, '#8fb4ff']].flatMap(([x, z, c]) => [p(cyl(.015, .02, .4, 4), '#4f9438', [x, .2, z], [0, 0, 0], [1, 1, 1], { sway: 1 }), ...[0, 1, 2, 3, 4].map(k => p(sph(.06, 6, 4), c, [x + Math.cos(k * 1.257) * .075, .42, z + Math.sin(k * 1.257) * .075], [0, 0, 0], [1, .5, 1], { sway: 1 })), p(sph(.045, 6, 4), '#f2a41f', [x, .44, z], [0, 0, 0], [1, 1, 1], { sway: 1 })])),
+};
+

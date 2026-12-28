@@ -22,7 +22,7 @@ function hiss(f, dur, { v = .3, q = 1, type = 'bandpass', to, at = 0 } = {}) {
   g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur); s.connect(fl).connect(g).connect(master); s.start(t, Math.random()); s.stop(t + dur + .02);
 }
 const r = () => .92 + Math.random() * .16;
-export const sfx = {
+const SFX = {
   swing: () => hiss(900 * r(), .16, { v: .16, to: 2600 }),
   chop: () => { hiss(700 * r(), .09, { v: .5 }); tone(170 * r(), .12, { type: 'triangle', to: 80, v: .4 }); },
   mine: () => { hiss(3200, .05, { v: .4 }); tone(880 * r(), .16, { type: 'triangle', to: 620, v: .18 }); tone(210, .07, { type: 'square', v: .08 }); },
@@ -46,7 +46,19 @@ export const sfx = {
   roar: () => { tone(95, 1.3, { type: 'sawtooth', to: 48, v: .35, a: .1 }); hiss(400, 1.1, { v: .3, to: 120 }); },
   shoot: () => tone(980, .25, { type: 'triangle', to: 320, v: .14 }),
   step: () => hiss(420 * r(), .06, { v: .07, type: 'lowpass' }),
+  draw: () => { hiss(700, .3, { v: .08, to: 1500 }); tone(140, .28, { type: 'triangle', to: 230, v: .05 }); },
+  bow: () => { hiss(2200 * r(), .12, { v: .3, to: 700 }); tone(330 * r(), .14, { type: 'triangle', to: 120, v: .2 }); },
+  fire: () => { hiss(500, .4, { v: .4, to: 1800 }); tone(160, .35, { type: 'sawtooth', to: 70, v: .1 }); },
+  ice: () => { hiss(5200, .25, { v: .18, to: 2600 }); [1568, 2093, 2637].forEach((f, i) => tone(f * r(), .22, { type: 'triangle', v: .05, at: i * .03 })); },
+  zap: () => { hiss(3800, .16, { v: .4, q: 3, to: 900 }); tone(1400 * r(), .14, { type: 'sawtooth', to: 140, v: .12 }); },
+  holy: () => [659, 988, 1319].forEach((f, i) => tone(f, .55, { v: .07, at: i * .05, a: .03 })),
+  freeze: () => { hiss(6400, .35, { v: .2, to: 3000 }); tone(2400, .3, { type: 'triangle', to: 1200, v: .06 }); },
+  dodge: () => { tone(420, .35, { to: 1300, v: .12, a: .02 }); hiss(1800, .3, { v: .12, to: 4200 }); },
+  drink: () => [0, .11, .22].forEach((at, i) => tone(300 + i * 90, .09, { to: 460 + i * 110, v: .14, at })),
+  chest: () => { hiss(500, .2, { v: .2, to: 900 }); [523, 659, 784, 1047].forEach((f, i) => tone(f, .4, { type: 'triangle', v: .12, at: .12 + i * .07 })); },
 };
+// Звук по имени. Незнакомое имя молчит, а не роняет игру
+export const sfx = new Proxy(SFX, { get: (t, k) => t[k] || (() => {}) });
 // Обстановка меняется плавно, музыка подбирает лад под время суток
 export function ambience({ sea, wind, night, fire, boss }) {
   if (!c || !on) return; const t = c.currentTime, w = Math.sin(t * .55) * .5 + .5;

@@ -1,11 +1,11 @@
 // Эффекты: осколки, искры, числа урона, круги-предупреждения, лут, тряска
 import { THREE, G, clamp, rand, damp, dist2, mat } from './core.js';
-import { heightAt } from './world.js';
+import { Z, heightAt } from './zone.js';
 import { itemMesh } from './models.js';
 import { S, perk } from './data.js';
 import { sfx } from './audio.js';
 
-const NC = 220, NP = 420; let chunks, ci = 0, C = [], pts, P = [], pi = 0;
+const NC = 220, NP = 700; let chunks, ci = 0, C = [], pts, P = [], pi = 0;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), col = new THREE.Color();
 export let shakeAmt = 0; export const quake = v => { shakeAmt = Math.min(1.2, Math.max(shakeAmt, v)); };
 export const buzz = ms => { try { if (G.started) navigator.vibrate?.(ms); } catch { /* вибрации нет */ } };
@@ -16,7 +16,7 @@ export function initFx() {
   for (let i = 0; i < NC; i++) { C.push({ l: 0 }); chunks.setMatrixAt(i, _m.makeScale(0, 0, 0)); chunks.setColorAt(i, col.set('#fff')); } G.scene.add(chunks);
   const g = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['c', 3], ['s', 1]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(NP * n), n).setUsage(THREE.DynamicDrawUsage));
   for (let i = 0; i < NP; i++) P.push({ l: 0 });
-  pts = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uH: { value: 800 } }, vertexShader: 'attribute vec3 c;attribute float s;varying vec3 vc;uniform float uH;void main(){vc=c;vec4 q=modelViewMatrix*vec4(position,1.);gl_PointSize=s*uH/-q.z;gl_Position=projectionMatrix*q;if(s<=0.)gl_Position=vec4(9.,9.,9.,1.);}', fragmentShader: 'varying vec3 vc;void main(){float d=length(gl_PointCoord-.5)*2.;float a=pow(max(0.,1.-d),2.)+smoothstep(.35,.1,d)*.9;gl_FragColor=vec4(vc*a,1.);\n#include <colorspace_fragment>\n}' }));
+  pts = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uH: { value: 800 } }, vertexShader: 'attribute vec3 c;attribute float s;varying vec3 vc;uniform float uH;void main(){vc=c;vec4 q=modelViewMatrix*vec4(position,1.);gl_PointSize=s*uH/-q.z;gl_Position=projectionMatrix*q;if(s<=0.)gl_Position=vec4(9.,9.,9.,1.);}', fragmentShader: 'varying vec3 vc;void main(){float d=length(gl_PointCoord-.5)*2.;float a=pow(max(0.,1.-d),2.)+smoothstep(.35,.1,d)*.9;gl_FragColor=vec4(vc*a,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }));
   pts.frustumCulled = false; pts.renderOrder = 5; G.scene.add(pts);
 }
 export function burst(x, y, z, color, n = 8, pow = 3.5, size = .1) {
@@ -33,11 +33,13 @@ export function text(x, y, z, t, cls = '') {
 }
 // круг-предупреждение, заполняется к моменту удара
 const ringG = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
-export function ring(x, z, r, time, color = '#ff3b30', done) {
-  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, uniforms: { t: { value: 0 }, c: { value: new THREE.Color(color) } }, vertexShader: 'varying vec2 u;void main(){u=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 u;uniform float t;uniform vec3 c;void main(){float d=length(u);if(d>1.)discard;float a=.16+smoothstep(.9,.97,d)*.7+step(d,t)*.3;gl_FragColor=vec4(c,a);}' });
+// quiet: свой удар, а не угроза (тоньше и бледнее)
+export function ring(x, z, r, time, color = '#ff3b30', done, quiet) {
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, uniforms: { t: { value: 0 }, c: { value: new THREE.Color(color) } }, vertexShader: 'varying vec2 u;void main(){u=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', defines: { K: quiet ? '.45' : '1.' }, fragmentShader: 'varying vec2 u;uniform float t;uniform vec3 c;void main(){float d=length(u);if(d>1.)discard;float a=(.16+smoothstep(.9,.97,d)*.7+step(d,t)*.3)*K;gl_FragColor=vec4(c,a);\n#include <colorspace_fragment>\n}' });
   const o = new THREE.Mesh(ringG, m); o.position.set(x, heightAt(x, z) + .12, z); o.scale.setScalar(r); o.renderOrder = 3; G.scene.add(o); rings.push({ o, t: 0, T: time, done });
 }
 export function drop(item, n, x, z, y0 = .8) {
+  if (loot.length > 70) { const l = loot.shift(); gain(l.item, l.n); G.scene.remove(l.o); }
   const o = itemMesh(item); o.scale.setScalar(.62); o.receiveShadow = false; G.scene.add(o); const a = rand(6.28), v = rand(1, 2.4);
   loot.push({ item, n, o, x, y: heightAt(x, z) + y0, z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: rand(3.4, 5), t: 0 });
 }
@@ -52,8 +54,8 @@ export function updateFx(dt) {
   for (const k in A) A[k].needsUpdate = true;
   for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i]; r.t += dt; r.o.material.uniforms.t.value = r.t / r.T; if (r.t >= r.T) { G.scene.remove(r.o); r.o.material.dispose(); rings.splice(i, 1); r.done?.(r.o.position.x, r.o.position.z, r.o.scale.x); } }
   for (let i = loot.length - 1; i >= 0; i--) {
-    const l = loot[i]; l.t += dt; const gy = Math.max(-.1, heightAt(l.x, l.z)) + .15, d = dist2(l.x, l.z, pl.x, pl.z);
-    if (l.t > .55 && d < 5 + l.t * .3 && !pl.dead) { const k = (7 + l.t * 9) * dt / (d || 1); l.x += (pl.x - l.x) * Math.min(1, k); l.z += (pl.z - l.z) * Math.min(1, k); l.y = damp(l.y, pl.y + .9, 9, dt); if (d < .6) { gain(l.item, l.n); sfx.loot(); spark(pl.x, pl.y + 1, pl.z, '#ffe9a0', { n: 3, v: 1.4, s: .16, l: .4 }); G.scene.remove(l.o); l.o.geometry.dispose(); loot.splice(i, 1); continue; } }
+    const l = loot[i]; l.t += dt; const gy = Math.max(Z.outdoor ? -.1 : -99, heightAt(l.x, l.z)) + .15, d = dist2(l.x, l.z, pl.x, pl.z);
+    if (l.t > .55 && d < 5 + l.t * .3 && !pl.dead) { const k = (7 + l.t * 9) * dt / (d || 1); l.x += (pl.x - l.x) * Math.min(1, k); l.z += (pl.z - l.z) * Math.min(1, k); l.y = damp(l.y, pl.y + .9, 9, dt); if (d < .6) { gain(l.item, l.n); sfx.loot(); spark(pl.x, pl.y + 1, pl.z, '#ffe9a0', { n: 3, v: 1.4, s: .16, l: .4 }); G.scene.remove(l.o); loot.splice(i, 1); continue; } }
     else { l.vy -= 14 * dt; l.y += l.vy * dt; l.x += l.vx * dt; l.z += l.vz * dt; if (l.y < gy) { l.y = gy; l.vy *= -.35; l.vx *= .5; l.vz *= .5; } }
     l.o.position.set(l.x, l.y + Math.sin(l.t * 3) * .05, l.z); l.o.rotation.y += dt * 2.4; if (l.t > 150) { G.scene.remove(l.o); loot.splice(i, 1); }
   }
