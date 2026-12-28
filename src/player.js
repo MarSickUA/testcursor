@@ -2,8 +2,9 @@
 import { THREE, G, clamp, damp, angDiff, rand, dist2, lerp } from './core.js';
 import { Z, heightAt, near, blocked } from './zone.js';
 import { KIND, kindGeo, kindMat } from './nodes.js';
-import { S, GEAR, FOOD, WEAPONS, SPELLS, SKILLS, perk, bonus, maxHp, maxMp, pay } from './data.js';
+import { S, GEAR, FOOD, foodPick, WEAPONS, SPELLS, SKILLS, perk, bonus, maxHp, maxMp, pay, trophy } from './data.js';
 import { Rig } from './rig.js';
+import { prop, propMat } from './assets.js';
 import { collide, nearBuild } from './builds.js';
 import { mobs, hitMob, mid } from './mobs.js';
 import { shoot, power, critRoll, CAST, BIG, arrowRain, area, afflict, nearest } from './combat.js';
@@ -16,6 +17,8 @@ import { sfx } from './audio.js';
 const SW = [{ c: 'Melee_1H_Attack_Slice_Diagonal', from: .14, i: .42, hit: .17, end: .42, tilt: -.6, flip: false }, { c: 'Melee_1H_Attack_Slice_Horizontal', from: .02, i: .27, hit: .16, end: .42, tilt: .15, flip: true }, { c: 'Melee_1H_Attack_Chop', from: .2, i: .6, hit: .22, end: .56, tilt: 1.35, flip: false }];
 const FIST = [{ c: 'Melee_Unarmed_Attack_Punch_A', from: .2, i: .45, hit: .15, end: .4 }, { c: 'Melee_Unarmed_Attack_Kick', from: .08, i: .33, hit: .17, end: .45 }, { c: 'Melee_Unarmed_Attack_Punch_A', from: .2, i: .45, hit: .15, end: .42 }];
 const BACK = { sword: [[.1, .12, -.3], [0, 0, 2.55]], bow: [[-.02, .16, -.33], [0, 0, -.75]], staff: [[.05, .1, -.34], [0, 0, 2.4]], shield: [[0, .1, -.36], [0, Math.PI, 0]] };
+// Как лежит в руке: у луков из разных наборов разные оси. Посох живёт в своей группе: на ходу стоит, при колдовстве смотрит на цель
+const GRIP = { 'bow-with-string': [0, Math.PI, 0] }, BOWROT = [0, -Math.PI / 2, 0], STAFF = 1.28, _a = new THREE.Vector3(), _b = new THREE.Vector3();
 const palette = () => `hero/${S.hero}${['', '-a', '-b', '-c'][S.gear.armor] || ''}`;
 
 export class Player {
@@ -26,7 +29,7 @@ export class Player {
   // Что в руках. tool: топор или кирка на время добычи. Остальное оружие висит за спиной
   equip(tool) {
     if (this.look !== palette()) return this.setHero(S.hero); const g = S.gear, w = tool ? tool : S.weapon, id = [w, g[w], g.shield, g.sword, g.bow, g.staff, S.hero].join(); if (this.held === id) return; this.held = id; const R = this.rig, L = GEAR[w]?.[g[w]]?.m;
-    R.hold('r', w === 'bow' ? null : L || null, w === 'staff' ? { pos: [0, .12, 0] } : {}); R.hold('l', w === 'bow' && L ? L : !tool && w === 'sword' && g.shield ? GEAR.shield[g.shield].m : null, w === 'bow' ? { rot: [0, Math.PI / 2, Math.PI / 2] } : {});
+    let r = w === 'bow' ? null : L || null; if (w === 'staff' && L) { r = new THREE.Group(); const s = new THREE.Mesh(prop(L), propMat()); s.position.y = .14; r.add(s); } this.staff = w === 'staff' ? r : null; R.hold('r', r, this.staff ? { rot: [0, 0, STAFF] } : {}); R.hold('l', w === 'bow' && L ? L : !tool && w === 'sword' && g.shield ? GEAR.shield[g.shield].m : null, w === 'bow' && L ? { rot: GRIP[L] || BOWROT } : {});
     for (const o of this.back || []) o.removeFromParent(); this.back = []; const chest = R.bones.chest; for (const k of ['sword', 'bow', 'staff', 'shield']) { const m = GEAR[k][g[k]]?.m; if (!m || k === w || k === 'shield' && w === 'sword' && !tool || k === 'staff' && g.bow && w !== 'bow') continue; const o = R.attachTo(chest, m, ...BACK[k]); this.back.push(o); }
   }
   // Что под рукой: сначала враг, потом ближайший ресурс перед героем
@@ -83,6 +86,8 @@ export class Player {
   cast(t) {
     const P = SPELLS[S.spell]; if (S.mp < P.mana) { if (this.noT > this.time - 1.5) return; this.noT = this.time; G.ui.lowMana?.(); G.ui.toast('Мана кончилась: подожди или выпей синее зелье'); sfx.no(); return; } S.mp -= P.mana; this.at = 0; this.did = false; this.atEnd = .52; this.equip(); this.mode = { hit: .19 }; this.rot = this.aimAngle(t?.mob ? t : null); this.tg = { spell: S.spell, mob: t?.mob }; this.rig.shot('Ranged_Magic_Shoot', { upper: true, speed: 1.55, fade: .05 });
   }
+  // Стрела на тетиве: от правой руки к луку
+  nockArrow() { const on = this.drawing && this.draw > .12 && !this.dead; if (!on) { if (this.nock) this.nock.visible = false; return; } if (!this.nock) { this.nock = new THREE.Group(); const m = new THREE.Mesh(prop('arrow-a'), propMat()); m.rotation.y = -Math.PI / 2; m.position.z = .3; this.nock.add(m); G.scene.add(this.nock); } this.rig.obj.updateMatrixWorld(true); const a = this.rig.bonePos('handslotr', _a), b = this.rig.bonePos('handslotl', _b); this.nock.visible = true; this.nock.position.copy(a); this.nock.lookAt(b); }
   castNow() { this.did = true; const m = this.tg.mob?.hp > 0 ? this.tg.mob : null, a = G.aim ?? (m ? Math.atan2(m.x - this.x, m.z - this.z) : this.rot); this.rot = a; CAST[this.tg.spell]({ x: this.x + Math.sin(a) * .8, y: this.y + 1.25, z: this.z + Math.cos(a) * .8, a, tx: m?.x, tz: m?.z, ty: m ? mid(m) : undefined, mob: m }); }
   // Сильный приём текущего оружия. Возвращает true, если сработал
   skillInfo() { const w = S.weapon, k = w === 'staff' ? 'm_' + S.spell : w, P = SPELLS[S.spell], cd = (w === 'staff' ? P.cd : SKILLS[w].cd) * .85 ** perk('cd'); return { k, cd, left: this.cds[k] || 0, n: w === 'staff' ? P.big : SKILLS[w].n }; }
@@ -107,31 +112,31 @@ export class Player {
   perfect() { if (this.pdT > this.time - 1) return; this.pdT = this.time; this.pd = 2.5; G.slowmo = .55; text(this.x, this.y + 2.1, this.z, 'Уворот!', 'dodge'); sfx.dodge(); look.flash = .12; buzz(25); S.st = Math.min(100, S.st + 20); }
   heal(n) { S.hp = Math.min(maxHp(), S.hp + n * (1 + bonus('regen'))); }
   eat(k) {
-    k ??= ['cooked', 'berry', 'meat'].find(q => S.inv[q]); if (!k || !S.inv[k]) { G.ui.toast('Еды нет: ягоды растут на кустах, мясо у зверей'); sfx.no(); return; } if (S.food > 97 && S.hp >= maxHp() - 1) { G.ui.toast('Ты сыт'); return; }
-    S.inv[k]--; S.food = Math.min(100, S.food + FOOD[k][0]); S.hp = clamp(S.hp + FOOD[k][1], 1, maxHp()); sfx.eat(); this.rig.shot('Use_Item', { upper: true, speed: 1.6 }); text(this.x, this.y + 2, this.z, `+${FOOD[k][0]}`, 'food'); G.ui.refresh();
+    k ??= foodPick(); if (!k || !S.inv[k]) { G.ui.toast('Еды нет: ягоды растут на кустах, мясо у зверей'); sfx.no(); return; } if (S.food > 97 && S.hp >= maxHp() - 1) { G.ui.toast('Ты сыт'); return; }
+    S.inv[k]--; S.food = Math.min(100, S.food + FOOD[k][0]); S.hp = clamp(S.hp + FOOD[k][1], 1, maxHp()); S.mp = Math.min(maxMp(), S.mp + (FOOD[k][2] || 0)); sfx.eat(); this.rig.shot('Use_Item', { upper: true, speed: 1.6 }); text(this.x, this.y + 2, this.z, `+${FOOD[k][0]}`, 'food'); G.ui.refresh();
   }
   // Лечение: сначала зелье, если здоровья мало, иначе бинт
   bandage() { const low = S.hp < maxHp() * .5, k = S.inv.potion && (low || !S.inv.bandage) ? 'potion' : S.inv.bandage ? 'bandage' : null; if (!k) { G.ui.toast('Лечиться нечем: бинт из 4 волокна и 2 ягод'); sfx.no(); return; } if (S.hp >= maxHp() - 1) return; S.inv[k]--; const n = k === 'potion' ? 90 : 45; this.heal(n); sfx.drink(); this.rig.shot('Use_Item', { upper: true, speed: 1.6 }); text(this.x, this.y + 2, this.z, '+' + n, 'heal'); spark(this.x, this.y + .8, this.z, '#7dffab', { n: 16, v: .8, up: 2, s: .25 }); G.ui.refresh(); }
   drinkMana() { if (!S.inv.mpotion) { G.ui.toast('Синего зелья нет'); sfx.no(); return; } if (S.mp >= maxMp() - 1) return; S.inv.mpotion--; S.mp = Math.min(maxMp(), S.mp + 70); sfx.drink(); this.rig.shot('Use_Item', { upper: true, speed: 1.6 }); spark(this.x, this.y + .8, this.z, '#6fb8ff', { n: 16, v: .8, up: 2, s: .25 }); G.ui.refresh(); }
   hurt(d, fx, fz, src) {
-    if (this.dead || this.inv > 0 || G.god) return; if (this.rolling) { if (this.rollT < .3) this.perfect(); return; } const sh = S.gear.shield && S.weapon === 'sword' ? GEAR.shield[S.gear.shield].r : 0; d *= (1 - GEAR.armor[S.gear.armor].r) * (1 - sh); S.hp -= d; this.inv = .55; this.hurtT = 0; this.idle = 0; const l = dist2(this.x, this.z, fx, fz) || 1; this.kx += (this.x - fx) / l * 8; this.kz += (this.z - fz) / l * 8; this.rig.hit('#ff4a3a', .12); if (!this.drawing && this.at > this.atEnd && this.spin <= 0) this.rig.shot('Hit_A', { upper: true, speed: 1.7, fade: .04 });
+    if (this.dead || this.inv > 0 || G.god) return; if (this.rolling) { if (this.rollT < .3) this.perfect(); return; } const sh = S.gear.shield && S.weapon === 'sword' ? GEAR.shield[S.gear.shield].r : 0; d *= (1 - GEAR.armor[S.gear.armor].r) * (1 - sh) * (trophy('dragon') ? .9 : 1); S.hp -= d; src?.mod?.hit?.(src); this.inv = .55; this.hurtT = 0; this.idle = 0; const l = dist2(this.x, this.z, fx, fz) || 1; this.kx += (this.x - fx) / l * 8; this.kz += (this.z - fz) / l * 8; this.rig.hit('#ff4a3a', .12); if (!this.drawing && this.at > this.atEnd && this.spin <= 0) this.rig.shot('Hit_A', { upper: true, speed: 1.7, fade: .04 });
     text(this.x, this.y + 2, this.z, '-' + Math.round(d), 'hurt'); burst(this.x, this.y + 1, this.z, '#e0425a', 8, 3.4); sfx.hurt(); quake(.45); buzz(60); look.hurt = 1; G.ui.hurt(); if (S.hp <= 0) this.die();
   }
   die() { S.hp = 0; this.dead = true; this.deadT = 0; this.drawing = false; this.spin = 0; this.rig.shot('Death_A', { hold: true, fade: .08 }); sfx.die(); G.onDeath(); }
   revive() { this.dead = false; this.inv = 2; this.hurtT = 9; this.at = 9; this.rig.stopShot(.01); this.rig.shot('Lie_StandUp', { fade: 0, speed: 1.4 }); }
 
   update(dt, time) {
-    this.time = time; const R = this.rig, mv = G.move; this.at += dt; this.rollT += dt; this.inv -= dt; this.hurtT += dt; this.pd -= dt; let sp = 0; for (const k in this.cds) this.cds[k] = Math.max(0, this.cds[k] - dt); const roll = this.rolling, wet = Z.outdoor && heightAt(this.x, this.z) < -.15;
+    this.time = time; const R = this.rig, mv = G.move; this.at += dt; this.rollT += dt; this.inv -= dt; this.hurtT += dt; this.pd -= dt; this.slowT = (this.slowT || 0) - dt; let sp = 0; for (const k in this.cds) this.cds[k] = Math.max(0, this.cds[k] - dt); const roll = this.rolling, wet = Z.outdoor && heightAt(this.x, this.z) < -.15;
     if (this.dead) this.deadT += dt; else {
       const atk = this.at < Math.min(.32, this.atEnd), aim = this.drawing || (S.weapon === 'staff' && this.at < .4), t = this.drawing ? this.target() : null;
       if (this.drawing) { this.draw += dt; const a = this.aimAngle(t?.mob ? t : null); this.rot += angDiff(this.rot, a) * Math.min(1, dt * 16); if (this.draw > .34 && !R.busy('Ranged_Bow_Aiming_Idle')) R.shot('Ranged_Bow_Aiming_Idle', { upper: true, loop: true, fade: .1 }); if (this.quick && this.draw > .26 || G.aim == null && t?.mob && this.draw > .62) this.loose(); }
       if (this.spin > 0) { this.spin -= dt; this.spinT -= dt; if (this.spinT <= 0) { this.spinT = .2; const el = GEAR.sword[S.gear.sword].el; vfx.slash(this, { rot: this.rot + rand(6), r: 3.1, arc: 5, color: el === 'fire' ? '#ffa24a' : el === 'ice' ? '#a8ecff' : '#fff2cc', t: .24, y: .9 }); sfx.swing(); const c = critRoll(); if (area({ x: this.x, z: this.z, r: 2.9, dmg: power('sword') * .8 * (c ? 2 : 1), el, crit: c, kb: .6 })) { quake(.22); buzz(12); G.stop = .03; } } if (this.spin <= 0) R.stopShot(.14); }
-      if (roll) { sp = 11.5; this.rot = this.rollA; } else if (mv.l > .1) { if (!atk && !aim) this.rot += angDiff(this.rot, mv.a) * Math.min(1, dt * 13); sp = 5.4 * mv.l * (1 + perk('speed') * .07 + bonus('speed')) * (atk && S.weapon === 'sword' ? .4 : 1) * (aim ? .62 : 1) * (wet ? .55 : 1) * (S.food <= 0 ? .75 : 1) * (this.spin > 0 ? .8 : 1); }
+      if (roll) { sp = 11.5; this.rot = this.rollA; } else if (mv.l > .1) { if (!atk && !aim) this.rot += angDiff(this.rot, mv.a) * Math.min(1, dt * 13); sp = 5.4 * mv.l * (1 + perk('speed') * .07 + bonus('speed')) * (atk && S.weapon === 'sword' ? .4 : 1) * (aim ? .62 : 1) * (wet ? .55 : 1) * (S.food <= 0 ? .75 : 1) * (this.spin > 0 ? .8 : 1) * (this.slowT > 0 ? .55 : 1); }
       const a = roll ? this.rollA : mv.a, go = roll || sp; this.v = damp(this.v, sp, 14, dt); const ox = this.x, oz = this.z; if (go) this.mA = a; this.x += (Math.sin(this.mA ?? this.rot) * this.v + this.kx) * dt; this.z += (Math.cos(this.mA ?? this.rot) * this.v + this.kz) * dt; this.kx = damp(this.kx, 0, 9, dt); this.kz = damp(this.kz, 0, 9, dt);
       collide(this, .38, false); for (const m of mobs) if (m.hp > 0 && !roll && m.alt < 1.5) { const d = dist2(m.x, m.z, this.x, this.z), r = m.D.r * .8 + .3; if (d < r && d > .01) { this.x += (this.x - m.x) / d * (r - d); this.z += (this.z - m.z) / d * (r - d); } }
       if (Z.outdoor && heightAt(this.x, this.z) < -.85) { if (heightAt(this.x, oz) > -.85) this.z = oz; else if (heightAt(ox, this.z) > -.85) this.x = ox; else { this.x = ox; this.z = oz; } }
       if (!this.did && this.mode && this.at > this.mode.hit) this.tg?.spell ? this.castNow() : this.strike(); if (this.at > this.atEnd + .9 && !this.drawing) this.equip();
-      S.st = Math.min(100, S.st + dt * (S.food > 0 ? 21 : 9)); S.mp = Math.min(maxMp(), S.mp + dt * (3.2 + perk('mana') * 1.2 + S.gear.staff)); S.food = Math.max(0, S.food - dt * .13 * .8 ** perk('hunger')); if (S.food <= 0) { S.hp -= dt * 1.1; if (S.hp <= 0) this.die(); } else if (this.hurtT > 6) this.heal(dt * (S.food > 50 ? .9 : .3)); if (Z.outdoor && nearBuild('fire', 4)) this.heal(dt * 2.2);
+      S.st = Math.min(100, S.st + dt * (S.food > 0 ? 21 : 9) * (trophy('won') ? 1.3 : 1)); S.mp = Math.min(maxMp(), S.mp + dt * (3.2 + perk('mana') * 1.2 + S.gear.staff)); S.food = Math.max(0, S.food - dt * .13 * .8 ** perk('hunger')); if (S.food <= 0) { S.hp -= dt * 1.1; if (S.hp <= 0) this.die(); } else if (this.hurtT > 6) this.heal(dt * (S.food > 50 ? .9 : .3)); if (Z.outdoor && nearBuild('fire', 4)) this.heal(dt * 2.2);
     }
     const gy = Math.max(heightAt(this.x, this.z), Z.outdoor ? -.9 : -99); this.y = damp(this.y, gy, 18, dt); R.obj.position.set(this.x, this.y, this.z); R.obj.rotation.y = this.rot;
     // --- движения ног
@@ -140,6 +145,7 @@ export class Player {
       R.loop(c, { speed: s, fade: c.startsWith('Sit') ? .5 : .16, sync: c !== 'Idle_A' });
       if (v > 1.6 && !roll && (this.stepT -= dt * v) < 0) { this.stepT = 1.65; sfx.step(); if (wet) spark(this.x, .15, this.z, '#bff4ff', { n: 5, v: 1.4, up: 1.4, s: .2, g: 6, l: .5 }); else burst(this.x, this.y + .05, this.z, Z.dust?.(this) || '#a9b878', 2, 1.1, .06); }
     }
-    R.obj.visible = !(this.inv > 0 && this.hurtT > .12 && this.hurtT < 1 && Math.sin(time * 45) > .5); R.update(dt); look.hurt = damp(look.hurt, 0, 7, dt); look.flash = damp(look.flash, 0, 9, dt); look.low = damp(look.low, !this.dead && S.hp < maxHp() * .28 ? 1 : 0, 3, dt);
+    if (this.staff) this.staff.rotation.z = damp(this.staff.rotation.z, this.at < .55 && !this.dead ? 0 : STAFF, this.at < .3 ? 26 : 7, dt);
+    R.obj.visible = !(this.inv > 0 && this.hurtT > .12 && this.hurtT < 1 && Math.sin(time * 45) > .5); R.update(dt); this.nockArrow(); look.hurt = damp(look.hurt, 0, 7, dt); look.flash = damp(look.flash, 0, 9, dt); look.low = damp(look.low, !this.dead && S.hp < maxHp() * .28 ? 1 : 0, 3, dt);
   }
 }

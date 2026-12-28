@@ -21,6 +21,7 @@ async function bytes(path) {
 }
 export const loadGlb = path => files[path] ??= bytes(path).then(b => raw[path] = parse(b)).catch(e => { delete files[path]; throw e; });
 
+const local = n => new THREE.Matrix4().compose(new THREE.Vector3(...(n.translation || [0, 0, 0])), new THREE.Quaternion(...(n.rotation || [0, 0, 0, 1])), new THREE.Vector3(...(n.scale || [1, 1, 1])));
 // ---------- геометрия: position, normal, color(rgb линейный, a=0 светится), sway либо uv + кости
 function primGeo(g, p, skin) {
   const key = p.attributes.POSITION + '_' + (p.indices ?? '') + (skin ? 's' : ''); if (g.geo[key]) return g.geo[key]; const a = p.attributes, o = new THREE.BufferGeometry(), set = (k, arr, n) => o.setAttribute(k, new THREE.BufferAttribute(arr, n)), n = g.j.accessors[a.POSITION].count;
@@ -31,13 +32,22 @@ function primGeo(g, p, skin) {
   if (p.indices !== undefined) { const ix = g.acc(p.indices, false); o.setIndex(new THREE.BufferAttribute(ix instanceof Uint8Array ? Uint16Array.from(ix) : ix, 1)); }
   o.computeBoundingSphere(); return g.geo[key] = o;
 }
-// Дерево узлов заново при каждом вызове: геометрия общая, кости свои
-export function instance(g, material) {
-  const { j } = g, joints = new Set(); for (const s of j.skins || []) for (const i of s.joints) joints.add(i); const N = j.nodes.map((n, i) => { const o = joints.has(i) ? new THREE.Bone() : new THREE.Object3D(); o.name = clean(n.name); if (n.translation) o.position.fromArray(n.translation); if (n.rotation) o.quaternion.fromArray(n.rotation); if (n.scale) o.scale.fromArray(n.scale); return o; });
+// Весь персонаж одной сеткой (глаза отдельно, они светятся): меньше вызовов отрисовки. Шапки и рога, висящие на кости, становятся частью тела. hide: какие детали не брать
+function fused(g, hide) {
+  const memo = g.fused ??= {}, key = String(hide || ''); if (memo[key]) return memo[key]; const { j } = g, sk = j.skins[0], up = {}, ibm = g.acc(sk.inverseBindMatrices), sets = {}; j.nodes.forEach((n, i) => { for (const c of n.children || []) up[c] = i; });
+  j.nodes.forEach((n, i) => { if (n.mesh === undefined || hide?.test(clean(n.name))) return; for (const p of j.meshes[n.mesh].primitives) {
+    let ge; if (n.skin !== undefined) ge = primGeo(g, p, true); else { let k = i, w = local(n); while (up[k] !== undefined && !sk.joints.includes(k = up[k])) w = local(j.nodes[k]).multiply(w); const q = Math.max(0, sk.joints.indexOf(k)); ge = primGeo(g, p).clone().applyMatrix4(new THREE.Matrix4().fromArray(ibm, q * 16).invert().multiply(w)); const c = ge.attributes.position.count, I = new Uint16Array(c * 4), W = new Float32Array(c * 4); for (let v = 0; v < c; v++) { I[v * 4] = q; W[v * 4] = 1; } ge.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); ge.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4)); }
+    const mn = j.materials?.[p.material]?.name || ''; (sets[/glow/i.test(mn) ? 'Glow' : mn] ??= []).push(ge);
+  } });
+  return memo[key] = Object.entries(sets).map(([mn, L]) => [mn, L.length === 1 ? L[0] : joinSkinned(L)]);
+}
+function joinSkinned(L) { const o = new THREE.BufferGeometry(); let ni = 0, b = 0, q = 0; for (const k of ['position', 'normal', 'uv', 'color', 'skinIndex', 'skinWeight']) { if (!L.every(g => g.attributes[k])) continue; const A = L.map(g => g.attributes[k]), a = new A[0].array.constructor(A.reduce((n, x) => n + x.array.length, 0)); let i = 0; for (const x of A) { a.set(x.array, i); i += x.array.length; } o.setAttribute(k, new THREE.BufferAttribute(a, A[0].itemSize)); } for (const g of L) ni += g.index.count; const I = new Uint16Array(ni); for (const g of L) { for (const v of g.index.array) I[q++] = v + b; b += g.attributes.position.count; } o.setIndex(new THREE.BufferAttribute(I, 1)); return o; }
+// Скелет заново при каждом вызове: геометрия общая, кости свои
+export function instance(g, material, hide) {
+  const { j } = g, joints = new Set(j.skins[0].joints), N = j.nodes.map((n, i) => { const o = joints.has(i) ? new THREE.Bone() : new THREE.Object3D(); o.name = clean(n.name); if (n.translation) o.position.fromArray(n.translation); if (n.rotation) o.quaternion.fromArray(n.rotation); if (n.scale) o.scale.fromArray(n.scale); return o; });
   j.nodes.forEach((n, i) => { for (const c of n.children || []) N[i].add(N[c]); }); const root = new THREE.Object3D(); for (const r of j.scenes[0].nodes) root.add(N[r]); root.updateMatrixWorld(true);
-  const skel = (j.skins || []).map(s => { const m = g.acc(s.inverseBindMatrices); return new THREE.Skeleton(s.joints.map(i => N[i]), s.joints.map((_, k) => new THREE.Matrix4().fromArray(m, k * 16))); }), meshes = [];
-  j.nodes.forEach((n, i) => { if (n.mesh === undefined) return; for (const p of j.meshes[n.mesh].primitives) { const sk = n.skin !== undefined, ge = primGeo(g, p, sk), mn = j.materials?.[p.material]?.name || '', ma = typeof material === 'function' ? material(mn, n.name) : material, o = sk ? new THREE.SkinnedMesh(ge, ma) : new THREE.Mesh(ge, ma); o.name = N[i].name; o.castShadow = o.receiveShadow = true; o.frustumCulled = !sk; if (sk) { o.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4); o.bind(skel[n.skin], new THREE.Matrix4()); } N[i].add(o); meshes.push(o); } });
-  return { root, meshes, nodes: N };
+  const m = g.acc(j.skins[0].inverseBindMatrices), J = j.skins[0].joints, skel = new THREE.Skeleton(J.map(i => N[i]), J.map((_, k) => new THREE.Matrix4().fromArray(m, k * 16))), box = new THREE.Box3(), v = new THREE.Vector3(); for (const i of J) box.expandByPoint(v.setFromMatrixPosition(N[i].matrixWorld)); const ball = box.getBoundingSphere(new THREE.Sphere()); ball.radius *= 1.9; // с запасом на выпады и прыжки
+  const meshes = fused(g, hide).map(([mn, ge]) => { const glow = mn === 'Glow', o = new THREE.SkinnedMesh(ge, material(mn)); o.name = mn; o.castShadow = o.receiveShadow = !glow; o.boundingSphere = ball.clone(); o.bind(skel, new THREE.Matrix4()); root.add(o); return o; }); return { root, meshes, nodes: N };
 }
 // Клипы: Map имя → AnimationClip. Лишние дорожки (масштаб 1, неподвижные позиции) выброшены
 export function clips(g) {
@@ -56,7 +66,6 @@ export function clips(g) {
 const items = {}, cache = {};
 export const need = (...packs) => Promise.all(packs.map(async k => { const g = await loadGlb(`assets/${k}.glb`); for (const i of g.j.scenes[0].nodes) { const n = g.j.nodes[i].name; items[n] ??= [g, i]; items[k + '/' + n] = [g, i]; } }));
 export const hasProp = n => !!items[n];
-const local = n => new THREE.Matrix4().compose(new THREE.Vector3(...(n.translation || [0, 0, 0])), new THREE.Quaternion(...(n.rotation || [0, 0, 0, 1])), new THREE.Vector3(...(n.scale || [1, 1, 1])));
 function walk(g, i, f, m = new THREE.Matrix4(), skip) { const n = g.j.nodes[i], w = m.clone().multiply(local(n)); if (skip?.(n)) return; f(n, w); for (const c of n.children || []) walk(g, c, f, w, skip); }
 // Готовая геометрия предмета в метрах, цвет в вершинах. without: имя вложенной детали, которую не брать (крышка, дверь)
 export function prop(name, without) {
