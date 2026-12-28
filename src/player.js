@@ -2,6 +2,7 @@
 import { THREE, G, clamp, damp, angDiff, rand, dist2, lerp } from './core.js';
 import { Z, heightAt, near, blocked } from './zone.js';
 import { KIND, kindGeo, kindMat } from './nodes.js';
+import { petInteract } from './pet.js';
 import { S, GEAR, FOOD, foodPick, WEAPONS, SPELLS, SKILLS, perk, bonus, maxHp, maxMp, pay, trophy, bless } from './data.js';
 import { Rig } from './rig.js';
 import { prop, propMat } from './assets.js';
@@ -42,11 +43,12 @@ export class Player {
   interact() {
     const z = Z.interact?.(this); if (z) return z;
     for (const c of Z.chests) if (!S.chests[c.id] && dist2(c.x, c.z, this.x, this.z) < 2.2) return { t: c.lock && !S.flags[c.lock] ? 'Сундук заперт' : 'Открыть сундук', f: () => this.open(c) };
-    if (!Z.outdoor) return;
+    if (!Z.outdoor) return petInteract(this);
     if (nearBuild('bed', 2.6) && S.tod > .6) return { t: 'Спать до утра', f: () => G.sleep() };
     if (nearBuild('fire', 2.4) && S.inv.meat) return { t: 'Пожарить мясо', f: () => { S.inv.meat--; drop('cooked', 1, this.x, this.z, 1); sfx.eat(); this.rig.shot('Interact', { upper: true, speed: 1.6 }); G.ui.refresh(); } };
     if (nearBuild('furnace', 2.6) && S.inv.ore >= 2 && S.inv.wood >= 1) return { t: 'Выплавить слиток', f: () => { pay({ ore: 2, wood: 1 }); drop('ingot', 1, this.x, this.z, 1); sfx.mine(); this.rig.shot('Interact', { upper: true, speed: 1.6 }); G.ui.refresh(); } };
     if (nearBuild('bench', 2.4)) return { t: 'Верстак', f: () => G.ui.open('craft') };
+    return petInteract(this);
   }
   open(c) { if (c.lock && !S.flags[c.lock]) { sfx.no(); G.ui.toast(c.need || 'Нужен ключ'); return; } S.chests[c.id] = 1; this.rot = Math.atan2(c.x - this.x, c.z - this.z); this.rig.shot('Interact', { speed: 1.5 }); sfx.chest(); buzz(40); const y = heightAt(c.x, c.z); spark(c.x, y + 1, c.z, '#ffd870', { n: 26, v: 2, up: 3, s: .35, l: 1 }); vfx.wave(c.x, c.z, 2, '#ffd870', .5); for (const k in c.loot) for (let i = 0, n = c.loot[k]; n > 0; i++) { const q = n > 12 ? 5 : 1; drop(k, Math.min(q, n), c.x, c.z + .8); n -= q; } c.f?.(); G.addXp(20); }
 

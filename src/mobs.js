@@ -75,7 +75,7 @@ function wake(m) { if (m.mod && !m.told) { m.told = true; text(m.x, mid(m) + 1.4
 function die(m) {
   const D = m.D; m.hp = 0; m.st = 'dead'; m.t = 0; S.stats.kills++; S.stats.k[m.k] = (S.stats.k[m.k] || 0) + 1; D.boss ? sfx.roar() : sfx.die(); buzz(D.boss ? 300 : 20); if (m.R) m.dieT = m.R.shot(pick(D.c.die), { hold: true, fade: .06, speed: D.boss ? .8 : 1.3 }); else m.dieT = .1; m.M && burst(m.x, mid(m), m.z, D.fx, 16, 5, .13);
   for (const [i, a, b] of D.loot || []) { let n = Math.round(rand(a - .49, b + .49) * (m.elite ? 2 : 1)) + (Math.random() < (perk('luck') + bonus('luck')) * .25 ? 1 : 0); while (n > 0) { const q = i === 'coin' ? Math.min(n, 3) : 1; drop(i, q, m.x, m.z); n -= q; } }
-  if (m.mod) { drop('coin', 3, m.x, m.z); m.mod.die?.(m); } S.mp = Math.min(maxMp(), S.mp + 4); G.addXp(D.xp * (m.elite ? 2.5 : 1)); D.die?.(m); G.onKill?.(m);
+  if (m.mod) { drop('coin', 3, m.x, m.z); m.mod.die?.(m); } S.mp = Math.min(maxMp(), S.mp + 4); G.onKill?.(m); G.addXp(D.xp * (m.elite ? 2.5 : 1)); D.die?.(m); G.onKill?.(m);
 }
 
 // ---------- движение

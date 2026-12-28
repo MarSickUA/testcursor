@@ -23,6 +23,7 @@
 | `src/zone.js` | описание локации, препятствия `Cols`, `heightAt`, `blocked` |
 | `src/zones/*.js` | сами локации: `isle` (места для прогулок в `isle-places.js`), `cave`, `crypt`, `ash` |
 | `src/story.js` | заставка новой игры и кадр после победы: `intro()`, `finale()` |
+| `src/pet.js` | волчонок-спутник: `S.pet`, рост, укусы, находки |
 | `src/mobs.js` | враги, поведение `AI`, урон врагу `hitMob` |
 | `src/bosses/*.js` | боссы, каждый через `defMob` |
 | `src/combat.js` | снаряды `shoot`, стихии, заклинания, удары по площади `area`, `G.blast` |
