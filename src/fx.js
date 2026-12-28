@@ -10,7 +10,7 @@ import { Z, heightAt } from './zone.js';
 import { itemMesh } from './models.js';
 import { S, perk } from './data.js';
 import { mobs } from './mobs.js';
-import { sfx } from './audio.js';
+import { sfx, hint } from './audio.js';
 import { initSprites, SOFT, GLOW, put, live, lin, few, any, side, CELL, WARM } from './vfx-sprites.js';
 import { initGround, updateGround, clearGround, mark, KIND } from './vfx-ground.js';
 
@@ -27,7 +27,7 @@ export function initFx() {
 }
 const DUST = { al: .5, lit: 1, dr: 2.6, g: -.25, fi: .06, fo: .35, er: .75, so: .5, rv: .5 }, LEAF = { lit: 1, dr: 1.6, g: 2.1, tb: .5, rv: 2.4, fo: .8, so: .4 }, dir0 = { a: 0, k: 0 };
 // Куда отбросило врага, из которого летят осколки
-function away(x, z) { for (const m of mobs) if (m.x === x && m.z === z) { const l = Math.hypot(m.kx, m.kz); if (l > .8) { dir0.a = Math.atan2(m.kx, m.kz); dir0.k = Math.min(.8, .35 + l * .06); return dir0; } } return null; }
+function away(x, z) { for (const m of mobs) if (m.x === x && m.z === z) { hint(m); const l = Math.hypot(m.kx, m.kz); if (l > .8) { dir0.a = Math.atan2(m.kx, m.kz); dir0.k = Math.min(.8, .35 + l * .06); return dir0; } } return null; }
 export function puff(x, y, z, color, { n = 3, s = .4, v = 1, up = .5, l = .7, al = .5, a, gy } = {}) { const c = lin(color), A = [c[0] * 1.7, c[1] * 1.7, c[2] * 1.7], B = [c[0] * .92, c[1] * .88, c[2] * .92], o = { ...DUST, al, gy: gy ?? heightAt(x, z), sg: s * .55 }; for (let i = few(n); i--;) { const q = a === undefined ? rand(6.28) : a + rand(-.7, .7), w = rand(.4, 1) * v; o.rot = rand(6.28); put(SOFT, side(any(CELL.smoke)), x + Math.sin(q) * s * .3, y, z + Math.cos(q) * s * .3, Math.sin(q) * w, up * rand(.5, 1.2), Math.cos(q) * w, l * rand(.75, 1.25), s * rand(.3, .5), s * rand(.8, 1.25), A, B, o); } }
 export function burst(x, y, z, color, n = 8, pow = 3.5, size = .1, o) {
   const gy = heightAt(x, z), low = y - gy < .45, c = lin(color);
@@ -74,7 +74,8 @@ export function drop(item, n, x, z, y0 = .8) {
 }
 export function treeFall(n, geo, material, dir) { const o = new THREE.Mesh(geo, material); o.castShadow = true; o.position.set(n.x, n.y - .05, n.z); o.scale.setScalar(n.s); G.scene.add(o); falls.push({ o, t: 0, dir, n }); }
 export function gain(item, n) { S.inv[item] = (S.inv[item] || 0) + n; if (item === 'wood') S.stats.wood += n; G.ui.gain(item, n); G.onGain?.(item, n); }
-export function clearFx() { loot.length = 0; for (const k in im) { im[k].count = 0; im[k].visible = false; } clearGround(); while (texts.length) freeText(texts.pop()); for (const c of C) c.l = 0; }
+export function clearFx() { for (const l of loot) gain(l.item, l.n); loot.length = 0; // что не успел подобрать, забирает с собой
+  for (const k in im) { im[k].count = 0; im[k].visible = false; } clearGround(); while (texts.length) freeText(texts.pop()); for (const c of C) c.l = 0; }
 const HALO = { add: .92, rot: 0 }, PILLAR = { add: .9, rot: 0, st: -3.4 }, TWINK = { add: .8, ha: 2.4, hb: 1.4, fi: .3, fo: .5, rv: .6 }, CROSS = { add: .8, ha: 2.2, hb: 1.3, fo: .3 };
 function updateLoot(dt) {
   const pl = G.player, cnt = {}; for (let i = loot.length - 1; i >= 0; i--) {
