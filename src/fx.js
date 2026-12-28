@@ -17,7 +17,7 @@ import { initGround, updateGround, clearGround, mark, KIND } from './vfx-ground.
 const NC = 200, C = []; let chunks, ci = 0, top = 0;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), col = new THREE.Color();
 export let shakeAmt = 0; export const quake = v => { shakeAmt = Math.min(1.2, Math.max(shakeAmt, v)); };
-export const buzz = ms => { try { if (G.started) navigator.vibrate?.(ms); } catch { /* вибрации нет */ } };
+export const buzz = ms => { try { if (G.started && G.opt?.buzz !== false) navigator.vibrate?.(ms); } catch { /* вибрации нет */ } };
 const loot = [], falls = [];
 
 export function initFx() {
