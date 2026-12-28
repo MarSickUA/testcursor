@@ -11,6 +11,7 @@ export const scale = (el, v) => { const t = `scaleX(${clamp(v).toFixed(3)})`; if
 export const set = (el, t) => { if (el._x !== t) el.textContent = el._x = t; };
 export const tog = (el, c, on) => { const k = '_' + c; on = !!on; if (el[k] !== on) { el[k] = on; el.classList.toggle(c, on); } };
 export const src = (el, u) => { u ||= ''; if (el._s !== u) { el._s = u; u ? el.src = u : el.removeAttribute('src'); } };
+export const BICON = { dmg: 'pk_dmg', speed: 'pk_speed', heal: 'pk_hp' }; // значок благословения круга камней
 export const plural = (n, a, b, c) => { const d = n % 100, e = n % 10; return `${n} ${d > 10 && d < 20 || e > 4 || !e ? c : e === 1 ? a : b}`; };
 export const rewards = r => `<span class="rew">${Object.entries(r).map(([k, n]) => `<span>${img(k)}${n}</span>`).join('')}</span>`;
 export const restart = (el, c) => { el.classList.remove(c); void el.offsetWidth; el.classList.add(c); };

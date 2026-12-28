@@ -74,7 +74,7 @@ export function sideGoal(q) {
 // Что показать на карте: у кого есть дело и где искать
 export function sideSpots() { const L = []; if (Z.id === 'isle') for (const n in folk) { const s = mark(n); if (s) L.push({ x: folk[n].x, z: folk[n].z, s }); } for (const q of SIDE) if (q.spots && Z.id === (q.zone || 'isle') && sideState(q) === 'on') for (const [x, z] of q.spots()) L.push({ x, z, s: 'spot' }); return L; }
 const step = (q, n = 1) => { const s = S.side[q.id]; if (!s?.on || s.done) return; const o = prog(q); s.n = (s.n || 0) + n; if (o < q.k && prog(q) < q.k && S.flags.follow !== q.id) G.ui.toast(`${q.t}: ${prog(q)} из ${q.k}`); };
-export function onKill(m) { for (const q of SIDE) if (q.kill?.includes(m.k)) step(q); }
+export function onKill(m) { if (m.tallied) return; m.tallied = true; for (const q of SIDE) if (q.kill?.includes(m.k)) step(q); }
 export function onGain(item, n) { for (const q of SIDE) if (q.count === item) step(q, n); }
 const take = q => { S.side[q.id] = { on: 1, n: 0 }; follow(q.id); sfx.quest(); G.ui.toast(q.h); G.save(); };
 function finish(q) { if (q.cost) { if (!have(q.cost)) return; pay(q.cost); } S.side[q.id] = { ...raw(q.id), on: 0, done: 1 }; if (S.flags.follow === q.id) follow(null); for (const k in q.give) { S.inv[k] = (S.inv[k] || 0) + q.give[k]; G.ui.gain(k, q.give[k]); } sfx.coin(); sfx.quest(); G.ui.done('Поручение выполнено', q.t, q.ic); const f = folk[q.n]; if (f) spark(f.x, heightAt(f.x, f.z) + 1.6, f.z, '#ffe08a', { n: 30, v: 1.6, up: 2.6, s: .3, l: 1 }); q.got?.(); G.addXp(30 + 10 * Math.min(4, helped())); G.save(); }

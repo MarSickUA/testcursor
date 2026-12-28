@@ -8,7 +8,7 @@ import { shotRig } from './ui-snap.js';
 
 // Кто как выглядит: имя → {rig, tex, hide, r, l}. Заполняет camp.js; чужой код может добавить своих: ui.face.who['Имя'] = {...}
 const pics = {};
-export const face = n => { const w = face.who[n]; if (!w) return ''; if (typeof w === 'string') return w; if (!rigReady(w.rig)) return ''; return pics[n + w.rig + w.tex] ??= shotRig(w, 'face'); }; face.who = {};
+export const face = n => { const w = face.who[n]; if (!w) return ''; if (typeof w === 'string') return w; if (!rigReady(w.rig)) return ''; return pics[n + w.rig + w.tex] ||= shotRig(w, 'face'); }; face.who = {};
 
 // Реплики по одной, текст бежит по буквам: первое нажатие показывает всё, второе ведёт дальше. В конце варианты [{t, f, icon, go}]
 // bye: подпись кнопки «уйти»; extra: html под последней репликой (награда, цена); done: зовётся один раз, чем бы разговор ни кончился

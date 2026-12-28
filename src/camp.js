@@ -104,10 +104,10 @@ function live(n, dt, p, d) {
 }
 // Что происходит от работы: искры под молотом, пар над котлом, стрелы в мишень
 function work(n, dt, time, d) {
-  const w = n.w.work, t = n.R.L[0]?.a.time || 0; if (!n.on) return; if (w === 'hammer') { for (const h of HITS) if (n.lt < h && t >= h) { const x = CAMP.x + ANVIL[0], z = CAMP.z + ANVIL[1]; spark(x, 2.86, z, '#ffc04a', { n: 9, v: 2.2, up: 2.4, s: .13, l: .4, g: 8 }); if (d < 15) sfx.hammer(); } n.lt = t; }
+  const w = n.w.work, t = n.R.L[0]?.a.time || 0; if (!n.on) return; if (w === 'hammer') { if (t < n.lt) n.lt = 0; for (const [h, k] of HITS) if (n.lt < h && t >= h) { const x = CAMP.x + ANVIL[0], z = CAMP.z + ANVIL[1]; spark(x, 2.86, z, '#ffc04a', { n: k, v: 2.2, up: 2.4, s: .13, l: .4, g: 8 }); if (d < 15) sfx.hammer(k > 5 ? 1 : .5); } n.lt = t; }
   else if (w === 'brew') { if (Math.random() < dt * 7) spark(CAMP.x + POT[0] + rand(-.25, .25), 2.95, CAMP.z + POT[1] + rand(-.25, .25), '#8affb8', { v: .08, up: .7, s: .14, l: .9 }); } else if (w === 'shoot' && (n.t -= dt) < 0) { if (n.sh) { n.sh = 0; n.t = rand(2.6, 5); n.R.shot('Ranged_Bow_Release', { fade: .05, to: .7 }); if (d < 22) { sfx.shoot(); const x = CAMP.x - 6.6, z = CAMP.z + 11.2; for (let i = 0; i < 9; i++) spark(n.x + (x - n.x) * i / 9, n.y + 1.35 - i * .05, n.z + (z - n.z) * i / 9, '#fff0c0', { v: .05, up: 0, s: .12, l: .1 + i * .02 }); burst(x, 2.8, z, '#e8c46a', 4, 1.6, .05); } } else { n.sh = 1; n.t = .95; n.R.shot('Ranged_Bow_Draw', { hold: true, fade: .15 }); } }
 }
-const HITS = [.9, 2.2];
+const HITS = [[.22, 9], [.88, 4], [1.56, 9], [2.2, 4]]; // секунды ударов в клипе и сколько искр: сильный, потом слабый
 
 // ---------- лиса: ждёт у руин с украденной трубой, за угощение идёт следом и остаётся жить в лагере
 function foxy(dt, p) {
