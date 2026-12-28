@@ -15,7 +15,7 @@ import { SIZE, HALF, V, RING, POOL, FORT, ALTAR, CAMP, GEY, GLASS, NEST, ROADS }
 import { lavaD, lavaL, maskTex, ashGround, makeLava, makeSmoke, makeGlow, setCalm } from './ash-lava.js';
 import { flame, flames, updateFire, clearFire } from './ash-fire.js';
 import { buildPlaces, placesInteract, updatePlaces, enterPlaces } from './ash-places.js';
-import { spawnDragon } from '../bosses/wyvern.js';
+import { dragonTick } from '../bosses/wyvern.js';
 import './ash-mobs.js';
 
 const PN = SIZE + 1, PD = new Float32Array(PN * PN).fill(9), PH = new Float32Array(PN * PN), pathD = (x, z) => { const u = clamp(x + HALF, 0, PN - 1.001), v = clamp(z + HALF, 0, PN - 1.001), i = u | 0, j = v | 0, fx = u - i, fz = v - j, k = j * PN + i; return (PD[k] * (1 - fx) + PD[k + 1] * fx) * (1 - fz) + (PD[k + PN] * (1 - fx) + PD[k + PN + 1] * fx) * fz; };
@@ -113,13 +113,13 @@ export const ash = defZone({
   canBuild: (x, z) => lavaD(x, z) > 2.4 && dist2(x, z, V.x, V.z) > 34 && dist2(x, z, FORT.x, FORT.z) > 18 && dist2(x, z, ALTAR.x, ALTAR.z) > 7 && dist2(x, z, GEY.x, GEY.z) > 13 && T.slopeAt(x, z) < .9,
   dust: p => lavaD(p.x, p.z) < 2 ? '#ff8a3a' : '#b0a4a0',
   enter(at) {
-    S.flags.ash = 1; calm = S.flags.dragon ? 1 : 0; setSky(calm); setCalm(calm); enterPlaces(calm); spawnT = 2; burnT = hotT = 0; for (const g of POSTS) g.m = g.dead = null; if (!S.flags.dragon) spawnDragon();
+    S.flags.ash = 1; calm = S.flags.dragon ? 1 : 0; setSky(calm); setCalm(calm); enterPlaces(calm); spawnT = 2; burnT = hotT = 0; for (const g of POSTS) g.m = g.dead = null;
     if (at === 'boat' && !S.flags.ashSeen) { S.flags.ashSeen = 1; G.cine({ x: V.x, z: V.z + 6, y: 23, dist: innerWidth < innerHeight ? 118 : 104, pitch: .09, yaw: .04, t: 3.4 }); }
   },
   leave() { clearFire(); if (G.cam.pitch < .5) G.cam.pitch = .52; G.cam.dist = 10; },
   update(dt, time) {
     const p = G.player, u = smoke.userData.u, inV = dist2(p.x, p.z, V.x, V.z) < 27; u.uL.value.copy(env.skyLight).multiplyScalar(.55 + env.light * .4).lerp(env.sunColor, .3); u.uK.value = damp(u.uK.value, inV ? .16 : 1, 1.5, dt); glow.material.uniforms.k.value = damp(glow.material.uniforms.k.value, (inV ? .06 : 1) * (.55 + env.night * .35) * (1 - calm * .8), 2, dt);
-    if (S.flags.dragon && calm < 1) { calm = Math.min(1, calm + dt / 7); setSky(smooth(0, 1, calm)); setCalm(calm); } updateFire(dt); updatePlaces(this, dt, time, calm); if (!p.dead) this.hazard(p, dt); this.guards(p);
+    if (S.flags.dragon && calm < 1) { calm = Math.min(1, calm + dt / 7); setSky(smooth(0, 1, calm)); setCalm(calm); } updateFire(dt); updatePlaces(this, dt, time, calm); dragonTick(dt); if (!p.dead) this.hazard(p, dt); this.guards(p);
     for (const m of mobs) if (m.hp > 0 && m.alt < 1 && m.k !== 'magma') { const d = lavaD(m.x, m.z); if (d < .5 && this.heightAt(m.x, m.z) < lavaL(m.x, m.z) + .6) { const [gx, gz] = grad(m.x, m.z); m.x += gx * (.6 - d) * Math.min(1, dt * 12); m.z += gz * (.6 - d) * Math.min(1, dt * 12); } }
     const x = p.x + rand(-12, 12), z = p.z + rand(-12, 12), d = lavaD(x, z); if (d < 0 && Math.random() < dt * 26) { const y = lavaL(x, z); Math.random() < .3 ? flame(x, y, z, 0, .8, 0, .2, .8, .7) : spark(x, y + .1, z, '#ff9a3a', { up: 1.9, v: .7, s: .17, l: 1.5 }); } if ((lavaS -= dt) < 0 && lavaD(p.x, p.z) < 5) { lavaS = rand(1.6, 3.4); sfx.lava(); }
   },
@@ -128,10 +128,10 @@ export const ash = defZone({
     const d = lavaD(p.x, p.z); if (d < -.25 && p.y < lavaL(p.x, p.z) + .3) { hotT += dt; flames(dt, 30, k => flame(p.x + rand(-.3, .3), p.y + rand(.3, .9), p.z + rand(-.3, .3), 0, 1.2, 0, .2, .6 * k, .5)); if (hotT > .17 && !p.rolling && (burnT -= dt) <= 0) { burnT = .6; const [gx, gz] = grad(p.x, p.z); G.hurt(15, p.x - gx, p.z - gz); p.kx += gx * 5; p.kz += gz * 5; sfx.fire(); } } else { hotT = Math.max(0, hotT - dt * 2); burnT = Math.max(0, burnT - dt); }
     const e = .7, h = T.heightAt(p.x, p.z), hx = (T.heightAt(p.x + e, p.z) - T.heightAt(p.x - e, p.z)) / (2 * e), hz = (T.heightAt(p.x, p.z + e) - T.heightAt(p.x, p.z - e)) / (2 * e), s = Math.hypot(hx, hz); if (s > 1.05 && d > .6 && this.heightAt(p.x, p.z) < h + .1) { const k = 7.4 * smooth(1.05, 1.5, s) * dt; p.x -= hx / s * k; p.z -= hz / s * k; if (Math.random() < dt * 14) spark(p.x, p.y + .1, p.z, '#8a7f86', { n: 1, v: 1, up: .6, s: .3, l: .5 }); }
   },
-  guards(p) { if (G.noSpawn || boss()?.st !== undefined && boss().st !== 'sleep') return; for (const g of POSTS) { if (g.m && !mobs.includes(g.m)) { if (g.m.hp <= 0) g.dead = 1; g.m = null; } if (g.m || g.dead || g.flag && S.flags[g.flag]) continue; const d = dist2(p.x, p.z, g.x, g.z); if (g.rise ? d < g.r : d < 44 && d > 14 || d < 14 && !g.seen) { g.seen = 1; g.m = spawnMob(g.k, g.x, g.z, { home: [g.x, g.z], far: 62, elite: !!g.elite, rot: g.rot ?? rand(6), ...(g.rise ? { rise: true } : { sleep: g.r }) }); } else if (d > 60) g.seen = 0; } },
+  guards(p) { if (G.noSpawn || boss()) return; for (const g of POSTS) { if (g.m && !mobs.includes(g.m)) { if (g.m.hp <= 0) g.dead = 1; g.m = null; } if (g.m || g.dead || g.flag && S.flags[g.flag]) continue; const d = dist2(p.x, p.z, g.x, g.z); if (g.rise ? d < g.r : d < 44 && d > 14 || d < 14 && !g.seen) { g.seen = 1; g.m = spawnMob(g.k, g.x, g.z, { home: [g.x, g.z], far: 62, elite: !!g.elite, rot: g.rot ?? rand(6), ...(g.rise ? { rise: true } : { sleep: g.r }) }); } else if (d > 60) g.seen = 0; } },
   // Кто приходит сам: жижа вылезает из лавы, скелеты встают из пепла, огнекрылы кружат у склонов
   spawner(dt) {
-    const p = G.player; spawnT -= dt; if (spawnT > 0 || boss() && boss().st !== 'sleep' || dist2(p.x, p.z, V.x, V.z) < 30) return; spawnT = 1.5; const night = env.night > .8, all = mobs.filter(m => m.hp > 0 && !m.D.boss && dist2(m.x, m.z, p.x, p.z) < 40).length; if (all >= (night ? 7 : 5) + Math.min(2, S.day / 5 | 0) || dist2(p.x, p.z, this.places.boat[0], this.places.boat[1]) < 16) return;
+    const p = G.player; spawnT -= dt; if (spawnT > 0 || boss() || dist2(p.x, p.z, V.x, V.z) < 30) return; spawnT = 1.5; const night = env.night > .8, all = mobs.filter(m => m.hp > 0 && !m.D.boss && dist2(m.x, m.z, p.x, p.z) < 40).length; if (all >= (night ? 7 : 5) + Math.min(2, S.day / 5 | 0) || dist2(p.x, p.z, this.places.boat[0], this.places.boat[1]) < 16) return;
     const spot = (a, b, f) => { for (let i = 0; i < 16; i++) { const an = rand(6.28), d = rand(a, b), x = p.x + Math.cos(an) * d, z = p.z + Math.sin(an) * d, h = T.heightAt(x, z); if (h > 1 && Math.abs(h - p.y) < 9 && dist2(x, z, V.x, V.z) > 31 && dist2(x, z, FORT.x, FORT.z) > 17 && T.slopeAt(x, z) < .9 && !builds.some(q => dist2(q.d.x, q.d.z, x, z) < 6) && f(x, z, h, lavaD(x, z))) return [x, z]; } };
     const put = (k, max, a, b, f, o) => { if (count(k) >= max) return; const s = spot(a, b, f); return s && spawnMob(k, ...s, o); };
     const m = put('magma', 4, 9, 20, (x, z, h, d) => d > -.4 && d < 1.2); if (m) { m.aggro = 8; spark(m.x, m.y + .4, m.z, '#ff8a3a', { n: 18, v: 3, up: 3.4, s: .4, l: .8, g: 7 }); sfx.splash(); spawnT = 7; return; }

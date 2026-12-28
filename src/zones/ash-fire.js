@@ -40,7 +40,7 @@ export function puddle(x, z, r = 1.5, t = 3, dmg = 0, src) {
 // ---------- предупреждения на земле: 'cone' (направление a, половина раствора w рад, длина r), 'strip' (полоса длиной r, полуширина w), 'ring' (кольцо от w до r)
 const KINDS = { cone: 0, strip: 1, ring: 2 }, signs = [], signG = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
 export function sign(kind, x, z, { a = 0, w = .5, r = 8, t = 1, c = '#ff3b30', y } = {}) {
-  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, defines: { K: KINDS[kind] }, uniforms: { t: { value: 0 }, w: { value: w }, r: { value: r }, c: { value: new THREE.Color(c) } }, vertexShader: 'varying vec2 u;uniform float r;void main(){u=position.xz*r;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, defines: { K: KINDS[kind] }, uniforms: { t: { value: 0 }, w: { value: w }, r: { value: r }, c: { value: new THREE.Color(c) } }, vertexShader: 'varying vec2 u;uniform float r;void main(){u=position.xz*r;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `varying vec2 u;uniform float t,w,r;uniform vec3 c;void main(){ float d=length(u),f,e;
       #if K==0
       float an=abs(atan(u.x,u.y)); if(an>w||d>r)discard; e=min(r-d,sin(w-an)*d); f=d/r;
@@ -59,4 +59,5 @@ export function updateFire(dt) {
   for (let i = signs.length - 1; i >= 0; i--) { const s = signs[i]; s.t += dt; s.o.material.uniforms.t.value = Math.min(1, s.t / s.T); if (s.t >= s.T) { G.scene.remove(s.o); s.o.material.dispose(); signs.splice(i, 1); } }
   if (!pm) return; const a = pm.geometry.attributes.k; let n = 0; for (let i = pud.length - 1; i >= 0; i--) if ((pud[i].t += dt) >= pud[i].T) pud.splice(i, 1); for (const o of pud) { pm.setMatrixAt(n, o.m); a.setX(n++, o.t / o.T); } pm.count = n; pm.visible = n > 0; if (n) pm.instanceMatrix.needsUpdate = a.needsUpdate = true;
 }
-export function clearFire() { pud.length = 0; if (pm) pm.visible = false; for (const s of signs) s.stop(); updateFire(0); if (fA) { fA[0].array.fill(-99); fA[0].needsUpdate = true; } }
+export const clearSigns = () => { for (const s of signs) s.stop(); };
+export function clearFire() { pud.length = 0; if (pm) pm.visible = false; clearSigns(); updateFire(0); if (fA) { fA[0].array.fill(-99); fA[0].needsUpdate = true; } }

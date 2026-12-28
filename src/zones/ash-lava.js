@@ -32,7 +32,7 @@ const LDG = 'uniform sampler2D uAM,uAC;uniform float uCalm;', LDF = `texture2D(u
 export function ashGround(m) {
   const prev = m.onBeforeCompile; m.customProgramCacheKey = () => 'ash-ground'; m.onBeforeCompile = (s, r) => {
     prev?.call(m, s, r); Object.assign(s.uniforms, U, { uAM: { value: mT }, uAC: { value: crackTex() }, uCalm });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAW;').replace('#include <fog_vertex>', '#include <fog_vertex>\nvAW=position;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAW;').replace('#include <fog_vertex>', '#include <fog_vertex>\nvAW=transformed;');
     const T = /uniform float[^;]*\buTime\b/.test(s.fragmentShader) ? '' : 'uniform float uTime;';
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vAW;${T}${LDG}`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       { vec2 q=vAW.xz; vec4 am=${LDF},c1=texture2D(uAC,q*.085),c2=texture2D(uAC,q.yx*.21+.37); float ld=am.r*13.-4.;
