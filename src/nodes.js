@@ -4,7 +4,7 @@ import { S } from './data.js';
 import { NODE_GEO, LOOKS, SHADE } from './flora.js';
 import { floraMat, floraDepth, rockMat, crystalMat } from './nature-mat.js';
 import { lookOf, decorate } from './nature-deco.js';
-import { seen, onView } from './nature-view.js';
+import { seen, onView, view } from './nature-view.js';
 
 // tool: чем добывать; need: минимальный уровень инструмента; give/bonus: что падает; fx: цвет осколков; cap: сколько рисовать разом
 // m: ключ материала (см. MATS); deco: просто украшение; re: через сколько секунд вырастает снова
@@ -66,7 +66,7 @@ export class Field {
   put(b, w, i, n, k) { let im = b[w]; if (!im || i >= im.cap) im = this.mesh(b, w, i + 1); setM(im.instanceMatrix.array, i * 16, n.m, k); const a = im.fx.array, o = i * 4; a[o] = n.tint; a[o + 1] = n.cut; a[o + 2] = n.seed + (n.vr || 0); a[o + 3] = n.w; return im; }
   // Что видно: клетки по 16 м от ближних к дальним, потом каждый узел. Тени только от тех, чья тень падает в кадр
   cull(cam) {
-    const E = cam.matrixWorld.elements, st = G.sun.target.position, sd = G.sun.position, A = this.last, px = E[12], py = E[13], pz = E[14], q = G.low ? .66 : 1;
+    const E = cam.matrixWorld.elements, st = G.sun.target.position, sd = G.sun.position, A = this.last, px = E[12], py = E[13], pz = E[14], q = G.low ? .66 : 1, qs = q * view.k; // на экране боком всё мельче: подробные модели и мелочь нужны ближе
     const a2c = !G.low; for (const k of ['tree', 'herb']) if (mats[k] && mats[k].alphaToCoverage !== a2c) { mats[k].alphaToCoverage = a2c; mats[k].needsUpdate = true; } // без сглаживания (слабое устройство) край листа режется по середине
     if (!this.dec && this.zone.built) { this.dec = true; decorate(this); }
     if (!this.need && Math.abs(px - A[0]) + Math.abs(py - A[1]) + Math.abs(pz - A[2]) < .8 && E[8] * A[3] + E[9] * A[4] + E[10] * A[5] > .9994 && Math.abs(st.x - A[6]) + Math.abs(st.z - A[7]) < 1.5 && A[8] === cam.projectionMatrix.elements[0] * q) return;
@@ -77,7 +77,7 @@ export class Field {
     const box = (x, y, z, r) => { x -= st.x; y -= st.y; z -= st.z; return Math.abs(x * rx + z * rz) < half + r && Math.abs(x * ux + y * uy + z * uz) < half + r; };
     for (const c of this.cells.values()) { const d = Math.hypot(c.x - px, c.y - py, c.z - pz) - c.r; if (d > c.d * q) continue; c.vis = seen(c.x, c.y, c.z, c.r + 1 + Math.max(0, d) * .035); c.shd = cast && c.sh && box(c.x, c.y, c.z, c.r); if (c.vis || c.shd) { c.dist = d; act.push(c); } } act.sort((a, b) => a.dist - b.dist);
     for (const c of act) for (const n of c.L) { if (!n.alive) continue; const L = n.L, s = n.s, X = n.x, Y = n.y + L.cy * s, Z = n.z, R = L.cr * s, d = Math.hypot(X - px, Y - py, Z - pz); n.im = null;
-      if (c.vis && d < L.d * q + R && seen(X, Y, Z, R + .6 + d * .035)) { const far = d > L.lod * q, k = n.k = far && L.as || null, b = k ? this.bucket(k[0]) : n.b, i = far ? b.n1++ : b.n0++, im = this.put(b, far ? 'far' : 'near', i, n, k); n.im = im; n.slot = i; im.who[i] = n; }
+      if (c.vis && d < L.d * (L.d < 60 ? qs : q) + R && seen(X, Y, Z, R + .6 + d * .035)) { const far = d > L.lod * qs, k = n.k = far && L.as || null, b = k ? this.bucket(k[0]) : n.b, i = far ? b.n1++ : b.n0++, im = this.put(b, far ? 'far' : 'near', i, n, k); n.im = im; n.slot = i; im.who[i] = n; }
       if (c.shd && L.sh && box(X, Y, Z, R)) { const k = (Y - n.y + R * .5) / Math.max(.2, ly); if (seen(X, Y, Z, R + 1.2) || seen(X - lx * k, n.y, Z - lz * k, R + 1.2) || seen(X - lx * k * .5, (Y + n.y) * .5, Z - lz * k * .5, R + 1.2)) { const b = sb[L.sh[0]] ??= { k: L.sh[0], L: L.alien && L, n: 0 }; this.put(b, 'sh', b.n++, n, L.sh); } } }
     const done = (im, n) => { im.visible = n > 0; if (!n) return; im.instanceMatrix.clearUpdateRanges(); im.instanceMatrix.addUpdateRange(0, n * 16); im.instanceMatrix.needsUpdate = true; im.fx.clearUpdateRanges(); im.fx.addUpdateRange(0, n * 4); im.fx.needsUpdate = true; };
     for (const k in bk) for (const [im, n] of [[bk[k].near, bk[k].n0], [bk[k].far, bk[k].n1]]) if (im) { im.count = im.who.length = n; done(im, n); } for (const k in sb) if (sb[k].sh) { sb[k].sh.ns = sb[k].n; done(sb[k].sh, sb[k].n); }
