@@ -83,7 +83,7 @@ G.hurt = (d, x, z, src) => G.player.hurt(d, x, z, src);
 G.onDeath = () => { setTimeout(() => ui.death(() => { const S = D.S, h = S.home, z = h ? h[2] || 'isle' : 'isle'; for (const k of ['wood', 'stone', 'fiber', 'berry', 'meat', 'ore', 'hide']) S.inv[k] = Math.floor((S.inv[k] || 0) * .6); S.hp = D.maxHp() * .7; S.mp = D.maxMp(); S.food = Math.max(S.food, 45); S.st = 100; G.travel(z, h ? [h[0], h[1] + 2.2, 0] : 'start', { quiet: true, then: () => G.player.revive() }); }), 1500); };
 let fd; const fadeTo = (on, ms = 620) => new Promise(r => { if (!fd) { fd = document.createElement('div'); fd.id = 'fade'; document.body.append(fd); void fd.offsetWidth; } fd.classList.toggle('on', on); setTimeout(r, on ? ms : 250); });
 G.fade = async f => { G.busy = true; await fadeTo(true); await f(); G.busy = false; await fadeTo(false); };
-G.sleep = () => { if (sleeping || boss()) return; if (mobs.some(m => m.aggro > 0 && m.D.dmg || (m.D.night && dist2(m.x, m.z, G.player.x, G.player.z) < 12))) { ui.toast('Рядом враги, не уснуть'); return; } sleeping = true; G.fade(() => { G.clock += (1 - D.S.tod) * DAY; D.S.tod = .999; D.S.food = Math.max(5, D.S.food - 18); D.S.hp = D.maxHp(); D.S.mp = D.maxMp(); clearMobs(); sleeping = false; }); };
+G.sleep = () => { if (sleeping || boss()) return; if (Z.sky === 'blood') { ui.toast('Под багровой луной не уснуть'); return; } if (mobs.some(m => m.aggro > 0 && m.D.dmg || (m.D.night && dist2(m.x, m.z, G.player.x, G.player.z) < 12))) { ui.toast('Рядом враги, не уснуть'); return; } sleeping = true; G.fade(() => { G.clock += (1 - D.S.tod) * DAY; D.S.tod = .999; D.S.food = Math.max(5, D.S.food - 18); D.S.hp = D.maxHp(); D.S.mp = D.maxMp(); clearMobs(); sleeping = false; }); };
 
 // ---------- локации
 const dev = /[?&]dev/.test(location.search); // для прогонов ботом: наружу всё внутреннее, без заставки
@@ -114,7 +114,7 @@ function camera(dt) {
   cp.set(p.x, p.y + 1, p.z).project(C); U.uP.value.set(cp.x * .5 + .5, cp.y * .5 + .5); U.uPd.value = C.position.distanceTo(cp.set(p.x, p.y + 1, p.z));
 }
 function clockwork(dt) {
-  const S = D.S; G.clock += dt; S.clock = G.clock; if (!boss()) S.tod += dt / DAY; if (S.tod >= 1) { S.tod -= 1; S.day++; S.stats.nights++; sfx.dawn(); ui.toast(`День ${S.day}. Ты пережил ночь`); G.addXp(25); persist(); } const n = S.tod > .61; if (n && !wasNight && Z.outdoor) { sfx.night(); ui.toast('Темнеет. Тенелапы выходят на охоту'); } wasNight = n;
+  const S = D.S; G.clock += dt; S.clock = G.clock; if (!boss()) S.tod += dt / DAY; if (S.tod >= 1) { S.tod -= 1; S.day++; S.stats.nights++; sfx.dawn(); ui.toast(`День ${S.day}. Ты пережил ночь`); G.addXp(25); persist(); } const n = S.tod > .61; if (n && !wasNight && Z.outdoor && Z.sky !== 'blood') { sfx.night(); ui.toast('Темнеет. Тенелапы выходят на охоту'); } wasNight = n;
   const q = D.QUESTS[S.quest]; if (q && q.v() >= q.n) { S.quest++; sfx.craft(); G.addXp(12); ui.quest?.(q); }
 }
 

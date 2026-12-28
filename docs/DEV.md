@@ -24,6 +24,7 @@
 | `src/zones/*.js` | сами локации: `isle` (места для прогулок в `isle-places.js`), `cave`, `crypt`, `ash` |
 | `src/story.js` | заставка новой игры и кадр после победы: `intro()`, `finale()` |
 | `src/pet.js` | волчонок-спутник: `S.pet`, рост, укусы, находки |
+| `src/blood.js` | багровая ночь: каждая пятая, `bloody()`, своя палитра неба `blood`, отметка в `S.flags.blood` |
 | `src/mobs.js` | враги, поведение `AI`, урон врагу `hitMob` |
 | `src/bosses/*.js` | боссы, каждый через `defMob` |
 | `src/combat.js` | снаряды `shoot`, стихии, заклинания, удары по площади `area`, `G.blast` |
