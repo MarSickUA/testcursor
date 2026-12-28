@@ -10,10 +10,6 @@ module.exports = async ({ p, sim, travel }) => {
       at(k, d = 2.2) { const o = zone().places[k]; P().place(o[0], o[1] + d); BOT.run(.15); return o; },
       walk(x, z, T) { const p = P(), mv = G.move, o = { l: 1, a: 0 }; G.move = new Proxy(o, { set: () => true }); BOT.run(T, () => { o.a = Math.atan2(x - p.x, z - p.z); o.l = Math.hypot(x - p.x, z - p.z) > .3 ? 1 : 0; }); G.move = mv; },
       press(k, d) { BOT.at(k, d); const t = BOT.use(); BOT.mats(); const b = q('#modal [data-k]:not([disabled])'); if (b && !q('#modal').hidden) b.click(); return t; },
-      // Бой до победы: меч вблизи, лук по летающему
-      boss(T = 150) { const p = P(), S = D.S; let t = 0, m = null; G.god = true; const mv = G.move; G.move = new Proxy({ l: 0, a: 0 }, { set(o, k, v) { if (k === 'bl') o.l = v; if (k === 'ba') o.a = v; return true; } });
-        while (t < T) { BOT.modal(); m = mobs.find(m => m.D.boss && m.hp > 0); if (!m && t > 6) break; S.st = Math.max(S.st, 50); S.inv.arrow = 50; if (m) { const d = Math.hypot(m.x - p.x, m.z - p.z), a = Math.atan2(m.x - p.x, m.z - p.z), up = (m.alt || 0) > 1.4, w = up ? 'bow' : 'sword'; if (S.weapon !== w) { S.weapon = w; p.equip(); } G.move.bl = d > (up ? 9 : 1.6 + m.D.r) ? 1 : 0; G.move.ba = a; if (up || d < 3 + m.D.r) p.attack(); if (Math.random() < .02) p.skill(); } G.step(1 / 30); t += 1 / 30; }
-        G.move = mv; G.god = false; return m ? `ЖИВ ${m.k} ${Math.round(m.hp)}/${m.max} ${m.st}` : `победа за ${t.toFixed(0)}с`; },
     });
   });
   const wait = async f => { for (let i = 0; i < 40; i++) { if (await ev(f)) return true; await sim(.1); await p.waitForTimeout(150); } return false; };
