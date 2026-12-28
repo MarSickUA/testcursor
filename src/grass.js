@@ -20,7 +20,7 @@ export function initGrass() {
     void main(){ float hs=fract(sin(dot(pc,vec2(12.9898,78.233)))*43758.5453); vec2 b=bl.xy-.5; if(hs>.5) b=b.yx; if(fract(hs*2.)>.5) b.x=-b.x; if(fract(hs*4.)>.5) b.y=-b.y;
       vec2 w=(pc+.5+b)*${CS.toFixed(1)},uv=w/uSz+.5; vec4 hm=hx(w); vec3 rt=vec3(w.x,hm.r,w.y); float d=distance(rt,cameraPosition),t=position.y;
       float dn=d<${R1.toFixed(1)}?mix(1.,${FAR.toFixed(2)},smoothstep(5.,${R1.toFixed(1)},d)):${FAR.toFixed(2)}*(1.-.72*smoothstep(${R1.toFixed(1)},${(R2 - 8).toFixed(1)},d)); dn*=uDen; float live=smoothstep(0.,.14,dn*1.14-bl.z)*(1.-smoothstep(${(R2 - 14).toFixed(1)},${(R2 - 1).toFixed(1)},d));
-      float r1=fract(bl.w*17.3),r2=fract(bl.w*5.7+hs); vec4 nz=texture2D(uNz,w*.021+.2); float k=live*smoothstep(.06+bl.w*.34,.42+bl.w*.34,hm.g)*uK*(1.-smoothstep(.10,.34,texture2D(uW,uv).a+(r1-.5)*.2)); if(k<.03){gl_Position=vec4(2.,2.,2.,1.);return;}
+      float r1=fract(bl.w*17.3),r2=fract(bl.w*5.7+hs); vec4 nz=texture2D(uNz,w*.021+.2); vec4 ww=texture2D(uW,uv); float k=live*max(smoothstep(.06+bl.w*.34,.42+bl.w*.34,hm.g),smoothstep(.55,.95,ww.r+(r1-.5)*.3)*.42)*uK*(1.-smoothstep(.10,.34,ww.a+(r1-.5)*.2)); if(k<.03){gl_Position=vec4(2.,2.,2.,1.);return;}
       float H=k*(.24+.34*r2)*(.62+1.05*smoothstep(.36,.68,nz.r)),W=.040*(.75+r1*.6)*(1.+1.9*smoothstep(7.,46.,d))*(.4+.6*k)*mix(1.35,1.,uDen);
       float a=bl.w*41.; vec3 rg=vec3(viewMatrix[0][0],0.,viewMatrix[2][0]); vec2 sd=normalize(vec2(cos(a),sin(a))*(dot(vec2(cos(a),sin(a)),rg.xz)<0.?-.55:.55)+rg.xz*.8),ln=vec2(cos(a*1.7),sin(a*1.7));
       vec3 wi=windAt(w); vec2 bd=ln*(.16+.22*r1)+wi.xy*(.13+.05*sin(uTime*2.7+a))+vec2(.05,-.03)*uWind*sin(uTime*3.4+a+w.x*.7);
@@ -47,7 +47,7 @@ function cull() {
 // k: высота травы, 1 = обычная. null прячет
 export function setGrass(terrain, k = 1) {
   T = terrain || null; near.visible = far.visible = false; if (!T) return; gu.uHt.value = T.hTex; gu.uMap.value = T.map; gu.uW.value = T.wmap; gu.uSz.value = T.size; gu.uNc.value = T.n; gu.uK.value = k;
-  busy = T.busy; if (!busy) { const h = T.size / CS / 2 | 0, w = h * 2 + 1; busy = T.busy = new Float32Array(w * w * 2); for (let j = -h; j < h; j++) for (let i = -h; i < h; i++) { const o = ((j + h) * w + i + h) * 2; let m = 0; if (T.mask) for (const a of [0, .33, .67, 1]) for (const b of [0, .33, .67, 1]) { const x = (i + a) * CS, z = (j + b) * CS; m = Math.max(m, T.mask(x, z, T.heightAt(x, z), T.slopeAt(x, z))); } busy[o] = m > .05 ? 1 : 0; busy[o + 1] = T.heightAt((i + .5) * CS, (j + .5) * CS); } }
+  busy = T.busy; if (!busy) { const h = T.size / CS / 2 | 0, w = h * 2 + 1; busy = T.busy = new Float32Array(w * w * 2); for (let j = -h; j < h; j++) for (let i = -h; i < h; i++) { const o = ((j + h) * w + i + h) * 2; let m = 0; if (T.mask) for (const a of [0, .33, .67, 1]) for (const b of [0, .33, .67, 1]) { const x = (i + a) * CS, z = (j + b) * CS; m = Math.max(m, T.mask(x, z, T.heightAt(x, z), T.slopeAt(x, z)), T.wp[(Math.min(T.ts - 1, (z + T.half) / T.size * T.ts | 0) * T.ts + Math.min(T.ts - 1, (x + T.half) / T.size * T.ts | 0)) * 4] / 255 - .5); } busy[o] = m > .05 ? 1 : 0; busy[o + 1] = T.heightAt((i + .5) * CS, (j + .5) * CS); } }
 }
 export function updateGrass(px, py, pz) { gu.uPl.value.set(px, py, pz); }
 export const grassAmount = f => { if (!near) return; den = f < 1 ? .62 : 1; gu.uDen.value = den; near.geometry.setDrawRange(0, Math.ceil(N0 * Math.min(1, den * 1.14)) * 9); far.geometry.setDrawRange(0, Math.ceil(N0 * FAR * Math.min(1, den * 1.14)) * 3); };

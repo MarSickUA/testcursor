@@ -111,7 +111,7 @@ export const LOOKS = {
   bush: { ...SM, geo: bush(67, oakPuff), sh: ['crown', .4, .4, -.72], lod: 16, d: 70, cr: 1.1 }, fiber: { ...SM, geo: fiber, cy: .6, d: 48 }, flower: { ...SM, geo: many(121, flowers(9, 'daisy', .42, .105), flowers(7, 'bloom', .36, .115), flowers(6, 'cluster', .5, .3, { spike: 1, spread: .34 })), d: 46 }, fern: { ...SM, geo: fern, d: 34 }, mush: { ...SM, geo: mush, d: 36 },
   reed: { ...SM, geo: reed, cy: .8, cr: 1.2, d: 52 }, wood: { ...SM, geo: many(91, stump, log), cr: 1.8, d: 60, sh: ['stone', .7, .42] }, beach: { ...SM, geo: many(101, shells, wrack, drift), d: 30, cr: 1.2 }, kelp: { ...SM, geo: kelp, d: 32, cr: 1.1 },
   rock: { ...ST, m: 'rock', geo: boulder(3, { extra: 2 }), sh: ['stone', 1, 1] }, ore: { ...ST, m: 'ore', geo: oreRock, sh: ['stone', 1, 1] }, crystal: { ...ST, m: 'crystal', geo: crystals, sh: ['stone', .7, 1.6], cy: 1, cr: 1.9 }, cliff: { ...ST, m: 'cliff', geo: cliff(5), sh: ['stone', 1.4, 2.3], lod: 34, d: 190, cy: 1.2, cr: 2.8 },
-  pebble: { ...SM, m: 'rock', geo: pebbles, d: 26, cy: .1, cr: .7 }, shard: { ...SM, m: 'crystal', geo: () => crystals(1, 5), d: 50, cy: .3, cr: .6 },
+  pebble: { ...SM, m: 'pebble', geo: pebbles, d: 26, cy: .1, cr: .7 }, shard: { ...SM, m: 'crystal', geo: () => crystals(1, 5), d: 50, cy: .3, cr: .6 },
 };
 // Простые объёмы только для карты теней: четыре на всю природу. m: материал камня рисует тень сам, листва с дырками
 export const SHADE = { crown: () => oakA(2), fir: () => fir(43, 5.4, 1.75, 7)(2), palm: () => palm(53, 4, 1.05, 15)(2), stone: () => boulder(3, { extra: 1 })(1) };

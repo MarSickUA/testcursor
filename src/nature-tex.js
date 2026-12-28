@@ -66,3 +66,17 @@ let gT; export function groundTex() {
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = i / 2 | 0, y = j / 2 | 0, x1 = x + 1 & 255, y1 = y + 1 & 255, fx = (i & 1) * .5, fy = (j & 1) * .5; out[(j * N + i) * 4 + 3] = (V[y * M + x] * (1 - fx) + V[y * M + x1] * fx) * (1 - fy) + (V[y1 * M + x] * (1 - fx) + V[y1 * M + x1] * fx) * fy; }
   gT = tex(out, N, N); gT.anisotropy = 4; return gT;
 }
+
+// ---------- Кучевые облака 512×256 из множества шаров. r, g: наклон поверхности (вправо, вверх), b: затенение в складках, a: вырез. По ширине бесшовно, v = 0 это низ
+let cT; export function cloudTex() {
+  if (cT) return cT; const W = 512, H = 256, r = rng(1207), R = (a, b) => a + r() * (b - a), z = new Float32Array(W * H).fill(-1e3), nx = new Float32Array(W * H), ny = new Float32Array(W * H), al = new Float32Array(W * H);
+  const ball = (cx, cy, cz, q) => { for (let y = Math.max(0, Math.ceil(cy - q)); y <= Math.min(H - 1, cy + q); y++) for (let x = Math.ceil(cx - q); x <= cx + q; x++) { const dx = x - cx, dy = y - cy, d = dx * dx + dy * dy; if (d > q * q) continue; const s = Math.sqrt(q * q - d), k = y * W + ((x % W) + W) % W; al[k] = Math.max(al[k], clamp((q - Math.sqrt(d)) * .8)); if (cz + s > z[k]) { z[k] = cz + s; nx[k] = dx / q; ny[k] = dy / q; } } };
+  const puff = (x, y, zz, q, l) => { ball(x, y, zz, q); if (l > 2 || q < 7) return; const n = l ? 6 : 10; for (let i = 0; i < n; i++) { const a = R(-.35, Math.PI + .35), t = R(-.5, 1), c = Math.sqrt(1 - t * t * .8), s = q * R(.38, .60); puff(x + Math.cos(a) * c * q * .86, Math.max(9 + s * .3, y + Math.sin(a) * c * q * .86), zz + t * q * .8, s, l + 1); } };
+  for (const [x, w, h] of [[50, 50, 96], [146, 30, 40], [252, 78, 150], [366, 26, 46], [440, 42, 76]]) { const n = 5 + (w / 18 | 0); for (let i = 0; i < n; i++) { const t = (i + .5) / n * 2 - 1, q = h * (.16 + .26 * (1 - t * t)) * R(.85, 1.15); puff(x + t * w, 10 + q * .55 + (1 - t * t) * h * .30 * R(.6, 1.1), R(-8, 8), q, 0); } }
+  // складки: насколько точка ниже соседей
+  const B = new Float32Array(W * H), row = new Float32Array(W * H), box = 7; for (let k = 0; k < W * H; k++) if (z[k] < -900) z[k] = -30;
+  for (let y = 0; y < H; y++) { let s = 0; for (let x = -box; x <= box; x++) s += z[y * W + (x + W) % W]; for (let x = 0; x < W; x++) { row[y * W + x] = s / (box * 2 + 1); s += z[y * W + (x + box + 1) % W] - z[y * W + (x - box + W) % W]; } }
+  for (let x = 0; x < W; x++) { let s = 0; for (let y = -box; y <= box; y++) s += row[clamp(y, 0, H - 1) * W + x]; for (let y = 0; y < H; y++) { B[y * W + x] = s / (box * 2 + 1); s += row[Math.min(H - 1, y + box + 1) * W + x] - row[Math.max(0, y - box) * W + x]; } }
+  const o = new Uint8Array(W * H * 4), at = (f, x, y) => f[clamp(y, 0, H - 1) * W + (x + W) % W]; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const k = y * W + x, f = a => (a[k] * 2 + at(a, x + 1, y) + at(a, x - 1, y) + at(a, x, y + 1) + at(a, x, y - 1) + at(a, x + 2, y) + at(a, x - 2, y) + at(a, x, y + 2) + at(a, x, y - 2)) / 10; o[k * 4] = (f(nx) * .5 + .5) * 255; o[k * 4 + 1] = (f(ny) * .5 + .5) * 255; o[k * 4 + 2] = clamp(.62 + (z[k] - B[k]) * .035) * 255; o[k * 4 + 3] = clamp(f(al) * clamp((y - 5) / 16)) * 255; }
+  cT = tex(o, W, H); cT.wrapT = THREE.ClampToEdgeWrapping; return cT;
+}

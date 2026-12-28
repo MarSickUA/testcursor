@@ -77,7 +77,7 @@ export class Terrain {
         vec2 q=vW.xz,tv=q/uSz+.5; vec3 nn=normalize(vNw); vec4 n1=texture2D(uNz,q*.13),n2=texture2D(uNz,q*.47+.31),g1=texture2D(uGr,q*.3),g2=texture2D(uGr,mat2(.8,.6,-.6,.8)*q*.071);
         vec2 wp=((n1.rg-.5)*1.5+(n2.rg-.5)*.9)/uSz; vec3 c=texture2D(uMap,tv+wp).rgb; vec4 w=texture2D(uW,tv+wp*.8); float gs=smoothstep(.22,.8,g1.r);
         // трава: штрихи, куртины, тёплые кончики
-        vec3 gc=c*mix(vec3(.60,.76,.80),vec3(1.24,1.15,.90),gs)*(.84+g2.r*.34);
+        vec3 gc=c*mix(vec3(.68,.82,.82),vec3(1.16,1.10,.90),gs)*(.86+g2.r*.30);
         // песок и пыль: рябь, песчинки
         vec3 sc=c*(.80+g1.b*.42)*(.93+n1.b*.14); float land=clamp(w.r+w.g+w.b+w.a,0.,1.),sa=clamp(w.g+(1.-land),0.,1.); sa=smoothstep(.3,.7,sa+(n2.g-.5)*.4+(g1.r-.5)*-.3);
         vec3 col=mix(gc,sc,sa);

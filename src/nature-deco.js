@@ -30,7 +30,7 @@ export function decorate(f) {
     const x = r() * S - H, q = r() * S - H, k = r(), k2 = r(), h = T.heightAt(x, q); if (h < -2.6) continue; const j = Math.min(ts - 1, (q + H) / S * ts | 0) * ts + Math.min(ts - 1, (x + H) / S * ts | 0), dirt = W[j * 4 + 3] / 255, rock = W[j * 4 + 2] / 255, s = .8 + r() * .5, sl = T.slopeAt(x, q);
     if (h < -.7) { if (k < .28 && noise(x * .11 + 3, q * .11 + 60) > .5) put('kelp', x, q, s * 1.1); continue; }
     if (h < .22) { if (noise(x * .05 + 90, q * .05 + 14) > .63 && k < .6 && h > -.45 && away(x, q, 9) && free(x, q, 1)) put('reed', x, q, s); continue; }
-    if (h < 1.25) { if (k < .16) put('beach', x, q, s); else if (k < .3 && h < .75) put('beach', x, q, s, { vr: 1 }); else if (k < .4) put('pebble', x, q, s); else if (k < .418 && h < .9 && free(x, q, 1.2)) put('beach', x, q, s * 1.1, { vr: 2 }); continue; }
+    if (h < 1.25) { if (k < .10) put('beach', x, q, s * .9); else if (k < .3 && h < .75) put('beach', x, q, s, { vr: 1 }); else if (k < .4) put('pebble', x, q, s); else if (k < .418 && h < .9 && free(x, q, 1.2)) put('beach', x, q, s * 1.1, { vr: 2 }); continue; }
     if (dirt > .12) { if (dirt < .62 && k < .5) put('pebble', x, q, s * .9); continue; } if (h > 13.5) continue;
     if (rock > .35 || sl > .62) { if (k < .2) put('pebble', x, q, s * 1.4); continue; }
     if (near(f, x, q, 8, n => n.kind === 'crystal')) { if (k < .2 && free(x, q, .4)) put('mush', x, q, s * 1.1, { vr: 3, tint: CAP[2] }); else if (k < .42) put('shard', x, q, s * 1.2); else if (k < .6) put('fern', x, q, s, { tint: packTint(.8, 1, 1.9) }); continue; }

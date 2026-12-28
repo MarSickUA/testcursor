@@ -136,7 +136,7 @@ export function rockMat({ moss = 1, layer = 1, fade = true, ...o } = {}) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vRw,vRn;uniform sampler2D uGr;uniform float uMoss,uWet,uSnowY;${G_CLOUD}`)
       .replace('diffuseColor.rgb*=vColor.rgb;', `diffuseColor.rgb*=vColor.rgb; vec3 rN=normalize(vRn),rA=abs(rN); vec2 rU=rA.x>rA.z?vRw.zy:vRw.xy; vec4 g1=texture2D(uGr,rU*.42),g2=texture2D(uGr,vRw.xz*.42),nz=texture2D(uNz,vRw.xz*.09+vRw.y*.05);
         float cr=mix(g1.a,g2.a,smoothstep(.55,.8,rA.y)),ly=sin(vRw.y*5.2+nz.r*7.+rU.x*.5); diffuseColor.rgb*=.74+cr*.46+smoothstep(.55,.95,ly)*.12*${layer.toFixed(2)}-smoothstep(-.5,-.95,ly)*.16*${layer.toFixed(2)};
-        float ms=smoothstep(.52,.78,rN.y+(nz.g-.5)*.9+(g2.r-.5)*.25)*uMoss; diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.10,.26,.05),vec3(.33,.55,.09),g2.r*1.1),ms*.92);
+        float ms=smoothstep(.52,.78,rN.y+(nz.g-.5)*.9+(g2.r-.5)*.25)*uMoss*smoothstep(.9,2.,vRw.y); diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.10,.26,.05),vec3(.33,.55,.09),g2.r*1.1),ms*.92);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.92,1.),smoothstep(uSnowY-1.,uSnowY+4.,vRw.y)*smoothstep(.25,.6,rN.y)); diffuseColor.rgb*=1.-uWet*.3;`);
     if (!o.noCloud) s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );directLight.color*=cloudSh(vRw.xz);'));
   });

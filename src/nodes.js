@@ -21,7 +21,7 @@ export const KIND = {
 };
 // Локации могут добавить свои виды: Object.assign(KIND, {...}) и геометрию в NODE_GEO или geo: () => BufferGeometry
 // tree: всё, что качается на ветру и целиком исчезает перед камерой (геометрия merge() подходит); herb: мелочь в тени деревьев; rock, cliff: камень со слоями и мхом
-export const MATS = { tree: () => floraMat(), herb: () => floraMat({ herb: true, see: .6 }), rock: () => rockMat(), ore: () => rockMat({ moss: .3 }), cliff: () => rockMat({ layer: 1.5 }), crystal: () => crystalMat() };
+export const MATS = { tree: () => floraMat(), herb: () => floraMat({ herb: true, see: .6 }), rock: () => rockMat(), ore: () => rockMat({ moss: .3 }), cliff: () => rockMat({ layer: 1.5 }), pebble: () => rockMat({ moss: .5, fade: false }), crystal: () => crystalMat() };
 const mats = {}, geos = {}, getMat = m => mats[m] ??= MATS[m](), depth = () => mats.depth ??= floraDepth(); let felled = null;
 // Геометрия и материал вида. Сразу после kill() отдаёт точную копию срубленного дерева: облик, оттенок и поворот (для падения в fx.js)
 export const kindGeo = k => { if (felled?.kind === k) { const n = felled; felled = null; if (LOOKS[n.look]) return fallGeo(n); } return geos[k] ??= (KIND[k].geo || NODE_GEO[k])(); };
