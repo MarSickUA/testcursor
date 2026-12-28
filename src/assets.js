@@ -15,9 +15,16 @@ function parse(buf) {
   return { j, acc, geo: {} };
 }
 const files = {}, raw = {};
+// Модель лежит как x.glb или, в артефакте claude.ai, как x.glb.json: строка base64, внутри gzip. Там .glb не отдают по публичной ссылке, а сжатые ещё и втрое легче.
+// Такие файлы делает tools/build-artifact.mjs. Первым пробуем вид, который тут ожидаем, потом другой
+const ENDS = window.claude ? ['.json', ''] : ['', '.json'];
 async function bytes(path) {
-  const r = await fetch(path); if (r.ok) return r.arrayBuffer();
-  const t = await fetch(path + '.json'); if (!t.ok) throw new Error('Нет файла ' + path); const s = atob(await t.json()), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer; // запасной вид: base64 в .json
+  for (const end of ENDS) {
+    const r = await fetch(path + end).catch(() => null); if (!r?.ok) continue; if (!end) return r.arrayBuffer();
+    const s = atob(await r.json()), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+    return u[0] === 31 && u[1] === 139 ? new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : u.buffer;
+  }
+  throw new Error('Нет файла ' + path);
 }
 export const loadGlb = path => files[path] ??= bytes(path).then(b => raw[path] = parse(b)).catch(e => { delete files[path]; throw e; });
 
