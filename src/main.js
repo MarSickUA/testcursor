@@ -13,7 +13,7 @@ import * as D from './data.js';
 import { initFx, updateFx, shakeAmt, quake, spark, clearFx, buzz } from './fx.js';
 import { vfx } from './vfx.js';
 import { loadBuilds, updateBuilds, buildLamps, nearBuild, startPlace, stopPlace, confirmPlace, placing } from './builds.js';
-import { updateMobs, clearMobs, spawnMob, boss, mobs, MOBS } from './mobs.js';
+import { updateMobs, clearMobs, spawnMob, removeMob, boss, mobs, MOBS } from './mobs.js';
 import { updateShots, clearShots } from './combat.js';
 import { updateChests } from './props.js';
 import { Player, heroTex } from './player.js';
@@ -56,8 +56,8 @@ const joy = $('#joy'), knob = $('#joy i'), keys = {}, ptr = new Map(), mouse = {
 const letGo = () => { if (hitHeld) { hitHeld = false; G.player?.release(); } hitFrom = null; G.aim = null; };
 G.releaseInput = () => { jid = null; hitHeld = false; hitFrom = null; G.aim = null; if (G.player) G.player.drawing = false; ptr.clear(); for (const k in keys) keys[k] = false; knob.style.transform = ''; joy.style.cssText = ''; };
 cv.addEventListener('pointerdown', e => { if (G.title) return; initAudio(); cv.setPointerCapture?.(e.pointerId); if (e.pointerType === 'mouse') { if (e.button === 0) hitHeld = true; mouse.x = e.clientX; mouse.y = e.clientY; ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, m: e.button === 2 }); return; }
-  if (jid === null && e.clientX < innerWidth * .5) { jid = e.pointerId; const x = clamp(e.clientX, 74, innerWidth), y = clamp(e.clientY, 74, innerHeight - 74); joy.style.cssText = `left:${x - 64}px;top:${y - 64}px;bottom:auto`; joy._x = x; joy._y = y; ptr.set(jid, { j: 1, x: e.clientX, y: e.clientY }); } else ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
-cv.addEventListener('pointermove', e => { mouse.x = e.clientX; mouse.y = e.clientY; const p = ptr.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; if (!p.j && (e.pointerType !== 'mouse' || p.m)) { const L = [...ptr.values()].filter(q => !q.j); if (L.length > 1) { const o = L.find(q => q !== p), a = Math.hypot(p.x - o.x, p.y - o.y), b = Math.hypot(e.clientX - o.x, e.clientY - o.y); G.cam.dist = clamp(G.cam.dist * a / (b || 1), 5, 16); } else { G.cam.yaw -= dx * .0065; G.cam.pitch = clamp(G.cam.pitch + dy * .004, .18, 1.2); } } p.x = e.clientX; p.y = e.clientY; });
+  if (jid === null && (opt.left ? e.clientX > innerWidth * .5 : e.clientX < innerWidth * .5)) { jid = e.pointerId; const x = clamp(e.clientX, 74, innerWidth - 74), y = clamp(e.clientY, 74, innerHeight - 74); joy.style.cssText = `left:${x - 64}px;right:auto;top:${y - 64}px;bottom:auto`; joy._x = x; joy._y = y; ptr.set(jid, { j: 1, x: e.clientX, y: e.clientY }); } else ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
+cv.addEventListener('pointermove', e => { mouse.x = e.clientX; mouse.y = e.clientY; const p = ptr.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; if (!p.j && (e.pointerType !== 'mouse' || p.m)) { const L = [...ptr.values()].filter(q => !q.j); if (L.length > 1) { const o = L.find(q => q !== p), a = Math.hypot(p.x - o.x, p.y - o.y), b = Math.hypot(e.clientX - o.x, e.clientY - o.y); G.cam.dist = clamp(G.cam.dist * a / (b || 1), 5, 16); } else { G.cam.yaw -= dx * .0065 * (opt.sens || 1); G.cam.pitch = clamp(G.cam.pitch + dy * .004 * (opt.sens || 1), .18, 1.2); } } p.x = e.clientX; p.y = e.clientY; });
 const up = e => { ptr.delete(e.pointerId); if (e.pointerType === 'mouse') letGo(); if (e.pointerId === jid) { jid = null; knob.style.transform = ''; joy.style.cssText = ''; } }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 cv.addEventListener('wheel', e => { G.cam.dist = clamp(G.cam.dist * (1 + Math.sign(e.deltaY) * .08), 5, 16); }, { passive: true }); addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('gesturestart', e => e.preventDefault()); document.addEventListener('dblclick', e => e.preventDefault());
@@ -81,7 +81,7 @@ G.addXp = n => { D.S.xp += n; G.checkLevel(); };
 G.checkLevel = () => { if (D.S.xp >= D.xpNeed() && !ui.paused && !G.player.dead && !G.busy) { D.S.xp -= D.xpNeed(); D.S.lvl++; sfx.level(); buzz(50); D.S.hp = Math.min(D.maxHp(), D.S.hp + 30); spark(G.player.x, G.player.y + .5, G.player.z, '#c9b8ff', { n: 34, v: 1.6, up: 3.5, s: .35, l: 1.1 }); ui.levelUp(); } };
 G.hurt = (d, x, z, src) => G.player.hurt(d, x, z, src);
 G.onDeath = () => { setTimeout(() => ui.death(() => { const S = D.S, h = S.home, z = h ? h[2] || 'isle' : 'isle'; for (const k of ['wood', 'stone', 'fiber', 'berry', 'meat', 'ore', 'hide']) S.inv[k] = Math.floor((S.inv[k] || 0) * .6); S.hp = D.maxHp() * .7; S.mp = D.maxMp(); S.food = Math.max(S.food, 45); S.st = 100; G.travel(z, h ? [h[0], h[1] + 2.2, 0] : 'start', { quiet: true, then: () => G.player.revive() }); }), 1500); };
-let fd; const fadeTo = (on, ms = 620) => new Promise(r => { if (!fd) { fd = document.createElement('div'); fd.id = 'fade'; document.body.append(fd); void fd.offsetWidth; } fd.classList.toggle('on', on); setTimeout(r, on ? ms : 250); });
+let fd; const fadeTo = (on, ms = 620) => new Promise(r => { if (!fd) { fd = document.createElement('div'); fd.id = 'fade'; document.body.append(fd); void fd.offsetWidth; } if (!on && !document.hidden) { step(1 / 60); render(); last = performance.now(); } fd.classList.toggle('on', on); setTimeout(r, on ? ms : 250); }); // первый кадр локации рисуем ещё в темноте: он самый долгий
 G.fade = async f => { G.busy = true; await fadeTo(true); await f(); G.busy = false; await fadeTo(false); };
 G.sleep = () => { if (sleeping || boss()) return; if (Z.sky === 'blood') { ui.toast('Под багровой луной не уснуть'); return; } if (mobs.some(m => m.aggro > 0 && m.D.dmg || (m.D.night && dist2(m.x, m.z, G.player.x, G.player.z) < 12))) { ui.toast('Рядом враги, не уснуть'); return; } sleeping = true; G.fade(() => { G.clock += (1 - D.S.tod) * DAY; D.S.tod = .999; D.S.food = Math.max(5, D.S.food - 18); D.S.hp = D.maxHp(); D.S.mp = D.maxMp(); clearMobs(); sleeping = false; }); };
 
@@ -92,7 +92,14 @@ function show(z) { if (Z && Z !== z) { Z.leave?.(); Z.group.visible = false; } s
 function arrive(z, at) { if (cine) endCine(); clearMobs(); clearShots(); clearFx(); vfx.clear(); show(z); D.S.zone = z.id; z.field?.applyGone(); loadBuilds(); const s = Array.isArray(at) ? at : z.spawns[at] || z.spawns.start, p = G.player; p.place(s[0], s[1], s[2] ?? Math.PI); G.cam.yaw = (s[2] ?? Math.PI) + Math.PI; snapCam(); z.enter?.(at); petArrive(); ui.zone(z); ui.refresh(); }
 // Перейти в локацию: id, точка появления (имя из spawns или [x,z,угол]). quiet: без заставки с названием
 G.travel = async (id, at = 'start', { quiet, then } = {}) => { if (G.busy) return; G.busy = true; G.releaseInput(); const z = zones[id]; await fadeTo(true); if (!z.built) { ui.loading(z.name); try { await buildZone(z, v => ui.loading(z.name, v)); await warm(z); } catch (e) { console.error(e); ui.loading(); G.busy = false; await fadeTo(false); ui.toast('Не загрузилось. Проверь связь и попробуй снова'); return; } ui.loading(); } arrive(z, at); then?.(); G.busy = false; persist(); await fadeTo(false); if (!quiet) ui.title(z.name, z.sub); };
-const warm = async z => { const v = z.group.visible; z.group.visible = true; R.compile(G.scene, G.camera); z.group.visible = v; };
+// Шейдеры готовим под заставкой и держим до конца игры. Иначе телефон собирает их посреди боя, да ещё заново при каждом появлении того же врага, и картинка дёргается.
+// Для этого на миг ставим по одному обычному врагу локации; звёздочка: особый враг, у него своё свечение
+const CAST = { isle: 'slime minion shade wolf* wisp deer', cave: 'cslime spore miner bat', crypt: 'minion skelrogue skelwar skelmage bonegolem minion*', ash: 'magma cinder ashling ashrogue ashwar firebat ashwar*' };
+const keep = () => { for (const q of R.info.programs) if (!q.kept) { q.kept = true; q.usedTimes++; } };
+const warm = async z => {
+  const v = z.group.visible, L = []; z.group.visible = true; for (const k of (CAST[z.id] || '').split(' ')) { const id = k.replace('*', ''); if (MOBS[id]) try { const m = spawnMob(id, G.player.x, G.player.z, { elite: k !== id && 'fury' }); if (m) L.push(m); } catch (e) { console.warn('warm', id, e); } }
+  R.compile(G.scene, G.camera); keep(); L.forEach(removeMob); z.group.visible = v;
+};
 
 // ---------- камера
 const cp = new THREE.Vector3(); let cine = null;
@@ -131,13 +138,13 @@ function step(dt) {
     if ((saveT += dt) > 12) { saveT = 0; persist(); }
   }
   camera(dt); updateWeather(dt, time, Z, S.tod); updateSky(Z.sky, S.tod, sun.x, sun.y, sun.z, G.low ? Math.min(105, Z.far) : Z.far, Z.outdoor); updateWater(); const n = env.night; Object.assign(lampIdle, { x: p.x + Math.sin(p.rot) * .7, y: p.y + 2, z: p.z + Math.cos(p.rot) * .7, p: n * 7 }); updateLamps(dt, time, Z.outdoor || n ? [lampIdle, ...buildLamps(n)] : [lampIdle]); ui.frame(); if (tick % 4 === 0) ui.mini();
-  if (tick % 12 === 0) ambience({ zone: Z.id, sea: Z.outdoor ? clamp(1 - p.y / 7) : 0, wind: Z.outdoor ? clamp(p.y / 14) : 0, night: Z.outdoor ? n : 0, fire: nearBuild('fire', 8) ? 1 : 0, boss: boss()?.k, fight: mobs.some(m => m.aggro > 0 && m.D.dmg && m.hp > 0) });
+  if (tick % 60 === 7) keep(); if (tick % 12 === 0) ambience({ zone: Z.id, sea: Z.outdoor ? clamp(1 - p.y / 7) : 0, wind: Z.outdoor ? clamp(p.y / 14) : 0, night: Z.outdoor ? n : 0, fire: nearBuild('fire', 8) ? 1 : 0, boss: boss()?.k, fight: mobs.some(m => m.aggro > 0 && m.D.dmg && m.hp > 0) });
 }
 G.step = step;
 function persist() { const p = G.player; if (G.title || !p || p.dead || G.busy) return; D.S.pos = [p.x, p.z]; D.S.zone = Z.id; D.save(); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); suspend(document.hidden); last = performance.now(); }); addEventListener('pagehide', persist);
 async function enter() {
-  const S = D.S, p = G.player, first = !S.pos; G.clock = S.clock || 0; p.dead = false; if (S.hp <= 0) S.hp = 50; await Promise.all([needRig(S.hero), loadTexture(heroTex())]); if (p.rig.id !== S.hero) p.setHero(S.hero); let z = zones[S.zone] || zones.isle; if (!z.built) { ui.loading(z.name); try { await buildZone(z, v => ui.loading(z.name, v)); } catch (e) { console.error(e); z = zones.isle; } ui.loading(); }
+  const S = D.S, p = G.player, first = !S.pos; G.clock = S.clock || 0; p.dead = false; if (S.hp <= 0) S.hp = 50; await Promise.all([needRig(S.hero), loadTexture(heroTex())]); if (p.rig.id !== S.hero) p.setHero(S.hero); let z = zones[S.zone] || zones.isle; if (!z.built) { ui.loading(z.name); try { await buildZone(z, v => ui.loading(z.name, v)); await warm(z); } catch (e) { console.error(e); z = zones.isle; } ui.loading(); }
   wasNight = S.tod > .61; G.title = false; G.started = true; document.body.classList.remove('title'); arrive(z, first ? 'start' : S.zone === z.id ? [...S.pos, Math.PI] : 'start'); if (first && !dev) intro(LH);
 }
 G.enter = enter;

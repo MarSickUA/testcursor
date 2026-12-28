@@ -38,7 +38,9 @@ export class Player {
   reach() { return S.weapon === 'sword' ? 4.6 : S.weapon === 'bow' ? 24 : 19; }
   target() {
     const R = this.reach(); let best = null, bs = 1e9; for (const m of mobs) { if (m.hp <= 0 || m.st === 'rise' || m.immune) continue; const d = dist2(m.x, m.z, this.x, this.z) - m.D.r; if (d > R) continue; if ((m.D.calm || m.D.ai === 'prey') && !(m.aggro > 0) && d > (S.weapon === 'sword' ? 2.2 : 14)) continue; const f = Math.abs(angDiff(G.aim ?? this.rot, Math.atan2(m.x - this.x, m.z - this.z))), s = d * (S.weapon === 'sword' ? 1 : .5) + f * (S.weapon === 'sword' ? .5 : 5) + (m.st === 'sleep' ? 4 : 0); if (s < bs && (S.weapon === 'sword' || d < 3 || Z.outdoor || !blocked(this.x, this.z, m.x, m.z))) { bs = s; best = m; } }
-    const n = this.node(); if (best && (!n || S.weapon === 'sword' || dist2(best.x, best.z, this.x, this.z) < 12)) return { mob: best, d: dist2(best.x, best.z, this.x, this.z) - best.D.r }; if (n) return { node: n }; return best ? { mob: best, d: 9 } : null;
+    const n = this.node(), bd = best ? dist2(best.x, best.z, this.x, this.z) - best.D.r : 9, off = q => Math.abs(angDiff(this.rot, Math.atan2(q.x - this.x, q.z - this.z)));
+    // У ресурса издали стреляем только в того, кто уже напал, подошёл вплотную или стоит прямо перед героем, пока ресурс сбоку. Иначе рядом с мирным зверем ничего не добыть
+    if (best && (!n || S.weapon === 'sword' || bd < 2.5 || bd < 12 && (best.aggro > 0 || off(n) > 1.2 && off(best) < .6))) return { mob: best, d: bd }; return n ? { node: n } : null;
   }
   node() { let n = null, nd = 1e9; near(this.x, this.z, 4, q => { const K = KIND[q.kind]; if (K.deco) return; const d = dist2(q.x, q.z, this.x, this.z) - K.r * q.s; if (d > 1.75) return; const f = Math.abs(angDiff(this.rot, Math.atan2(q.x - this.x, q.z - this.z))); if (d + f * .5 < nd) { nd = d + f * .5; n = q; } }); return n; }
   interact() {
