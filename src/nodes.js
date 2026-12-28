@@ -84,14 +84,14 @@ export class Field {
   }
   update(dt, x, z) {
     felled = null; if (this.shaking.length) this.shaking = this.shaking.filter(n => { n.sh = Math.max(0, n.sh - dt); if (n.grow < 1) n.grow = Math.min(1, n.grow + dt); n.m = this.matrix(n).toArray(); if (n.im && n.alive) { const a = n.im.instanceMatrix; setM(a.array, n.slot * 16, n.m, n.k); a.addUpdateRange(n.slot * 16, 16); a.needsUpdate = true; } return n.sh > 0 || n.grow < 1; });
-    if (!G.title && dt > 0) this.clearView(dt, x, z);
+    if (dt > 0) this.clearView(dt, x, z);
   }
-  // Крона или скала между камерой и героем растворяется целиком и плавно, тень и низ ствола остаются
+  // Крона или скала между камерой и героем растворяется целиком и плавно, тень и низ ствола остаются. На заставке вместо героя маяк: просвет шире, дерево уходит со стволом
   clearView(dt, x, z) {
-    const c = G.camera.position, q = G.player, y = q && dist2(q.x, q.z, x, z) < 3 ? q.y + 1 : this.zone.heightAt(x, z) + 1.5, dx = x - c.x, dy = y - c.y, dz = z - c.z, l2 = dx * dx + dy * dy + dz * dz || 1; this.near((x + c.x) / 2, (z + c.z) / 2, Math.sqrt(l2) * .5 + 3.5, n => {
+    const T = G.title, c = G.camera.position, q = G.player, y = T ? this.zone.heightAt(x, z) : q && dist2(q.x, q.z, x, z) < 3 ? q.y + 1 : this.zone.heightAt(x, z) + 1.5, dx = x - c.x, dy = y - c.y, dz = z - c.z, l2 = dx * dx + dy * dy + dz * dz || 1; this.near((x + c.x) / 2, (z + c.z) / 2, Math.sqrt(l2) * .5 + 3.5, n => {
       const L = n.L, s = n.s * n.vx, [lo, hi, R, cone] = L.veil; let X = n.x - c.x, Z = n.z - c.z; const t = clamp((X * dx + Z * dz) / (dx * dx + dz * dz || 1)), h = (c.y + dy * t - n.y) / (n.s * n.vy); if (L.lean) { const q = L.lean * clamp(h / 4) ** 2 * s; X += Math.cos(n.rot) * q; Z -= Math.sin(n.rot) * q; } const d = Math.hypot(X - dx * t, Z - dz * t);
-      const r = (cone ? R * clamp(1.08 - (h - lo) / (hi - lo)) : R) * s, own = Math.hypot(X, Z, c.y - clamp(c.y, n.y + lo * n.s, n.y + hi * n.s * n.vy)); n.want = Math.max(t < .985 && h > lo - .5 && h < hi ? 1 - smooth(r + .1, r + .7, d) : t < .95 && lo > 1 && h > .4 && h < lo ? 1 - smooth(.3, .6, d) : 0, 1 - smooth(1.7, 2.6, own - (cone ? .4 : R * .6) * s)); if (n.want > .01) this.fades.add(n); }, this.vh);
-    for (const n of this.fades) { const w = n.want || 0; n.off = w > .45 ? 1 : w < .15 ? 0 : n.off || 0; n.cut = damp(n.cut, n.off, 9, dt); n.want = 0; if (n.cut < .03 && !n.off) { n.cut = 0; this.fades.delete(n); } else if (n.cut > .97) n.cut = 1; if (n.im && n.alive) { const f = n.im.fx; f.array[n.slot * 4 + 1] = n.cut; f.addUpdateRange(n.slot * 4, 4); f.needsUpdate = true; } }
+      let r = (cone ? R * clamp(1.08 - (h - lo) / (hi - lo)) : R) * s, own = Math.hypot(X, Z, c.y - clamp(c.y, n.y + lo * n.s, n.y + hi * n.s * n.vy)); n.want = T ? t < .97 && lo > .5 && h < hi ? 1 - smooth(r = R * s + 3 * t, r + 1, d) : 0 : Math.max(t < .985 && h > lo - .5 && h < hi ? 1 - smooth(r + .1, r + .7, d) : t < .95 && lo > 1 && h > .4 && h < lo ? 1 - smooth(.3, .6, d) : 0, 1 - smooth(1.7, 2.6, own - (cone ? .4 : R * .6) * s)); if (n.want > .01) this.fades.add(n); }, this.vh);
+    for (const n of this.fades) { const w = n.want || 0; n.off = w > .45 ? 1 : w < .15 ? 0 : n.off || 0; const M = n.off * (T ? 2 : 1); n.cut = damp(n.cut, M, T ? 2.5 : 9, dt); n.want = 0; if (n.cut < .03 && !n.off) { n.cut = 0; this.fades.delete(n); } else if (Math.abs(n.cut - M) < .03) n.cut = M; if (n.im && n.alive) { const f = n.im.fx; f.array[n.slot * 4 + 1] = n.cut; f.addUpdateRange(n.slot * 4, 4); f.needsUpdate = true; } }
   }
   dirty() { this.need = true; }
   kill(n, clock) { n.alive = false; this.gone[n.id] = clock + (KIND[n.kind].re || 640); felled = n; this.dirty(); if (KIND[n.kind].r) this.shade(); }

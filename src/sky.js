@@ -36,7 +36,7 @@ export function initSky() {
     fragmentShader: `varying vec3 d;uniform vec3 uTop,uSc;uniform float uNi,uTime,uCl,uOv,uMoon,uVis,uFl,uBow;uniform sampler2D uNz,uCt;${FOG}
     // кучевые облака у горизонта: свет по наклону картинки, край против солнца горит
     vec4 cum(vec4 t,float v,float az,vec3 lit,vec3 shd,float back){ float lo=smoothstep(.04,.26,v); vec2 n=t.rg*2.-1.; float nz=sqrt(max(0.,1.-dot(n,n))),e=max(uSunDir.y,.12); float l=.10+n.x*-sin(az)*.62+n.y*(.62+e*.3)+nz*-cos(az)*.26-.9*(1.-lo); float k=smoothstep(-.42,.72,l+(t.b-.62)*1.1);
-      vec3 c=mix(shd,lit,k)*(.86+t.b*.24); c+=lit*pow(1.-nz,2.)*back*1.1*lo; return vec4(c,smoothstep(.25,.75,t.a)*smoothstep(.03,.17,v)); }
+      vec3 c=mix(shd,lit,k)*(.86+t.b*.24); float thin=1.-smoothstep(.50,.94,t.a); c+=lit*back*lo*(pow(1.-nz,2.)*(.12+thin)+thin*thin*.45); return vec4(c,smoothstep(.12,.38,t.a)*smoothstep(.03,.17,v)); }
     void main(){ vec3 v=normalize(d); float y=v.y,yy=max(y,0.),s=max(dot(v,uSunDir),0.),day=1.-uMoon; vec3 hz=mix(uFogC,uFogS,pow(s,6.)*.65),md=mix(hz,uTop,.5)*1.04;
       vec3 c=mix(mix(hz,md,smoothstep(0.,.20,yy)),uTop,smoothstep(.06,.66,yy)); vec3 gl=uSc*uVis*(pow(s,24.)*.22+pow(s,5.)*.09); c+=gl;
       if(y>-.02){ float cl=0.; vec3 up=vec3(0.,1.,0.),hor=normalize(vec3(uSunDir.x,.0001,uSunDir.z)); float az=atan(v.x,v.z),da=az-atan(uSunDir.x,uSunDir.z),back=pow(s,3.)*uVis;

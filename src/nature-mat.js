@@ -87,7 +87,7 @@ export function floraMat({ herb, see = 1, wrap = .38 } = {}) {
       void main(){ vec3 w,N,o;float sc,ph;place(w,N,o,sc,ph); if(hid()){gl_Position=vec4(2.,2.,2.,1.);return;} float cut=iB.y,f=flagOf(); vU=(f<.5&&uv.x+uv.y<.0001)?vec2(.97):uv; vec3 vd=normalize(cameraPosition-w);
         vec3 X=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]),Y=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);
         float thin=0.; if(abs(card.x)+abs(card.y)>.0001){ float fc=dot(N,vd),r=card.z+sin(uTime*(1.9+fract(card.z*3.7)*1.6)+card.z*11.+ph)*.085*uWind; vec2 q=card.xy; vec3 off=X*q.x+Y*q.y; float q1=length(q);
-          q=mat2(cos(r),sin(r),-sin(r),cos(r))*q*sc*(1.-cut*.85)*smoothstep(-.62,-.25,fc); w+=X*q.x+Y*q.y; N=normalize(N+off/q1*.24); thin=1.-abs(fc)*.75; }
+          q=mat2(cos(r),sin(r),-sin(r),cos(r))*q*sc*(1.-min(cut,1.)*.85)*smoothstep(-.62,-.25,fc); w+=X*q.x+Y*q.y; N=normalize(N+off/q1*.24); thin=1.-abs(fc)*.75; }
         else if(f>1.5) thin=.25;
         float sh=cloudSh(o.xz);
         #ifdef HERB
@@ -109,7 +109,7 @@ export function floraMat({ herb, see = 1, wrap = .38 } = {}) {
         #else
         if(a<.4) discard;
         #endif
-        if(vK.x>.004){ float c=vK.z<.5?vK.x*smoothstep(.95,1.15,vK.y):vK.x;
+        if(vK.x>.004){ float hc=max(vK.x-1.,0.)*1.4,c=min(vK.x,1.)*(vK.z<.5?smoothstep(.95-hc,1.15-hc,vK.y):1.); // от 1 до 2 уходит и пень
         #ifdef ALPHA_TO_COVERAGE
         a*=clamp(1.-c*1.12+(dith()-.5)*.24,0.,1.); if(a<.12) discard;
         #else
