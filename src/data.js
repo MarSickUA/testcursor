@@ -122,6 +122,9 @@ export const TROPHIES = [
   { f: 'won', n: 'Искра маяка', d: 'Силы возвращаются на 30% быстрее' }, { f: 'dragon', n: 'Чешуя дракона', d: 'Урон по тебе меньше на 10%' },
 ];
 export const trophy = f => f === 'won' ? S.won : !!S.flags[f];
+// Благословение круга камней действует до следующего рассвета
+export const BLESS = { dmg: { n: 'Сила', d: '+20% урона', c: '#ff9a5a' }, speed: { n: 'Ветер', d: 'бег быстрее на 15%', c: '#9df0c0' }, heal: { n: 'Жизнь', d: 'раны затягиваются сами', c: '#ff9ac0' } };
+export const bless = k => S.bless?.day === S.day && S.bless.k === k;
 export const maxHp = () => 100 + perk('hp') * 20 + bonus('hp') + (trophy('queen') ? 20 : 0);
 export const maxMp = () => 60 + perk('mana') * 25 + bonus('mana') + S.gear.staff * 15 + (trophy('necro') ? 30 : 0);
 export const give = (k, n = 1) => { S.inv[k] = (S.inv[k] || 0) + n; };

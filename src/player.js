@@ -2,7 +2,7 @@
 import { THREE, G, clamp, damp, angDiff, rand, dist2, lerp } from './core.js';
 import { Z, heightAt, near, blocked } from './zone.js';
 import { KIND, kindGeo, kindMat } from './nodes.js';
-import { S, GEAR, FOOD, foodPick, WEAPONS, SPELLS, SKILLS, perk, bonus, maxHp, maxMp, pay, trophy } from './data.js';
+import { S, GEAR, FOOD, foodPick, WEAPONS, SPELLS, SKILLS, perk, bonus, maxHp, maxMp, pay, trophy, bless } from './data.js';
 import { Rig } from './rig.js';
 import { prop, propMat } from './assets.js';
 import { collide, nearBuild } from './builds.js';
@@ -131,12 +131,12 @@ export class Player {
       const atk = this.at < Math.min(.32, this.atEnd), aim = this.drawing || (S.weapon === 'staff' && this.at < .4), t = this.drawing ? this.target() : null;
       if (this.drawing) { this.draw += dt; const a = this.aimAngle(t?.mob ? t : null); this.rot += angDiff(this.rot, a) * Math.min(1, dt * 16); if (this.draw > .34 && !R.busy('Ranged_Bow_Aiming_Idle')) R.shot('Ranged_Bow_Aiming_Idle', { upper: true, loop: true, fade: .1 }); if (this.quick && this.draw > .26 || G.aim == null && t?.mob && this.draw > .62) this.loose(); }
       if (this.spin > 0) { this.spin -= dt; this.spinT -= dt; if (this.spinT <= 0) { this.spinT = .2; const el = GEAR.sword[S.gear.sword].el; vfx.slash(this, { rot: this.rot + rand(6), r: 3.1, arc: 5, color: el === 'fire' ? '#ffa24a' : el === 'ice' ? '#a8ecff' : '#fff2cc', t: .24, y: .9 }); sfx.swing(); const c = critRoll(); if (area({ x: this.x, z: this.z, r: 2.9, dmg: power('sword') * .8 * (c ? 2 : 1), el, crit: c, kb: .6 })) { quake(.22); buzz(12); G.stop = .03; } } if (this.spin <= 0) R.stopShot(.14); }
-      if (roll) { sp = 11.5; this.rot = this.rollA; } else if (mv.l > .1) { if (!atk && !aim) this.rot += angDiff(this.rot, mv.a) * Math.min(1, dt * 13); sp = 5.4 * mv.l * (1 + perk('speed') * .07 + bonus('speed')) * (atk && S.weapon === 'sword' ? .4 : 1) * (aim ? .62 : 1) * (wet ? .55 : 1) * (S.food <= 0 ? .75 : 1) * (this.spin > 0 ? .8 : 1) * (this.slowT > 0 ? .55 : 1); }
+      if (roll) { sp = 11.5; this.rot = this.rollA; } else if (mv.l > .1) { if (!atk && !aim) this.rot += angDiff(this.rot, mv.a) * Math.min(1, dt * 13); sp = 5.4 * mv.l * (1 + perk('speed') * .07 + bonus('speed') + (bless('speed') ? .15 : 0)) * (atk && S.weapon === 'sword' ? .4 : 1) * (aim ? .62 : 1) * (wet ? .55 : 1) * (S.food <= 0 ? .75 : 1) * (this.spin > 0 ? .8 : 1) * (this.slowT > 0 ? .55 : 1); }
       const a = roll ? this.rollA : mv.a, go = roll || sp; this.v = damp(this.v, sp, 14, dt); const ox = this.x, oz = this.z; if (go) this.mA = a; this.x += (Math.sin(this.mA ?? this.rot) * this.v + this.kx) * dt; this.z += (Math.cos(this.mA ?? this.rot) * this.v + this.kz) * dt; this.kx = damp(this.kx, 0, 9, dt); this.kz = damp(this.kz, 0, 9, dt);
       collide(this, .38, false); for (const m of mobs) if (m.hp > 0 && !roll && m.alt < 1.5) { const d = dist2(m.x, m.z, this.x, this.z), r = m.D.r * .8 + .3; if (d < r && d > .01) { this.x += (this.x - m.x) / d * (r - d); this.z += (this.z - m.z) / d * (r - d); } }
       if (Z.outdoor && heightAt(this.x, this.z) < -.85) { if (heightAt(this.x, oz) > -.85) this.z = oz; else if (heightAt(ox, this.z) > -.85) this.x = ox; else { this.x = ox; this.z = oz; } }
       if (!this.did && this.mode && this.at > this.mode.hit) this.tg?.spell ? this.castNow() : this.strike(); if (this.at > this.atEnd + .9 && !this.drawing) this.equip();
-      S.st = Math.min(100, S.st + dt * (S.food > 0 ? 21 : 9) * (trophy('won') ? 1.3 : 1)); S.mp = Math.min(maxMp(), S.mp + dt * (3.2 + perk('mana') * 1.2 + S.gear.staff)); S.food = Math.max(0, S.food - dt * .13 * .8 ** perk('hunger')); if (S.food <= 0) { S.hp -= dt * 1.1; if (S.hp <= 0) this.die(); } else if (this.hurtT > 6) this.heal(dt * (S.food > 50 ? .9 : .3)); if (Z.outdoor && nearBuild('fire', 4)) this.heal(dt * 2.2);
+      if (bless('heal')) this.heal(dt * 1.4); S.st = Math.min(100, S.st + dt * (S.food > 0 ? 21 : 9) * (trophy('won') ? 1.3 : 1)); S.mp = Math.min(maxMp(), S.mp + dt * (3.2 + perk('mana') * 1.2 + S.gear.staff)); S.food = Math.max(0, S.food - dt * .13 * .8 ** perk('hunger')); if (S.food <= 0) { S.hp -= dt * 1.1; if (S.hp <= 0) this.die(); } else if (this.hurtT > 6) this.heal(dt * (S.food > 50 ? .9 : .3)); if (Z.outdoor && nearBuild('fire', 4)) this.heal(dt * 2.2);
     }
     const gy = Math.max(heightAt(this.x, this.z), Z.outdoor ? -.9 : -99); this.y = damp(this.y, gy, 18, dt); R.obj.position.set(this.x, this.y, this.z); R.obj.rotation.y = this.rot;
     // --- движения ног
