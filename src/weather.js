@@ -7,9 +7,9 @@ import { sfx } from './audio.js';
 // rain, cloud, fog, wet: 0..1, читают небо, земля, вода, живность и звук; wind: сила ветра, 1 = обычный. force: 'clear' | 'cloudy' | 'rain' | 'fog' | 'storm' | null (для проверок)
 Object.assign(env, { rain: 0, cloud: 0, fog: 0, wet: 0, wind: 1, flash: 0, bow: 0, force: null, kind: 'clear' });
 const KIND = { clear: { cloud: .06, rain: 0, fog: 0, wind: 1 }, cloudy: { cloud: .72, rain: 0, fog: 0, wind: 1.25 }, rain: { cloud: .92, rain: .72, fog: 0, wind: 1.55 }, storm: { cloud: 1, rain: 1, fog: 0, wind: 2.3 }, fog: { cloud: .22, rain: 0, fog: .85, wind: .45 } };
-// Расписание по игровым часам: первые минуты ясно, первый дождь на шестой минуте, дальше как выпадет
-const PART = 115, FIRST = ['clear', 'clear', 'cloudy', 'rain', 'clear', 'clear', 'cloudy'], h1 = n => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
-function plan(clock, tod) { const n = Math.floor(clock / PART), h = h1(n), day = Math.floor(clock / 460 + .5), dawn = smooth(.945, .97, tod) + 1 - smooth(.05, .095, tod); if (clock > 300 && dawn > .5 && (tod > .9 || tod < .1) && h1(day + 71) < .45) return 'fog'; return FIRST[n] || (h < .5 ? 'clear' : h < .7 ? 'cloudy' : h < .91 ? 'rain' : 'storm'); }
+// Расписание по игровым часам: первый день ясный до самой ночи, утром второго дождь и радуга, дальше как выпадет
+const PART = 115, FIRST = ['clear', 'clear', 'clear', 'clear', 'rain', 'clear', 'cloudy'], h1 = n => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
+function plan(clock, tod) { const n = Math.floor(clock / PART), h = h1(n), day = Math.floor(clock / 460 + .5), dawn = smooth(.945, .97, tod) + 1 - smooth(.05, .095, tod); if (clock > 300 && dawn > .5 && (tod > .9 || tod < .1) && h1(day + 71) < .45) return 'fog'; if (tod > .62 && tod < .94 && h1(n + 31) < .55) return 'clear'; return FIRST[n] || (h < .5 ? 'clear' : h < .7 ? 'cloudy' : h < .91 ? 'rain' : 'storm'); }
 
 let rain, ru, bolt, last = null, strike = 6, seq = [], thunder = [];
 export function initWeather() {
