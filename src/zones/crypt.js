@@ -1,21 +1,20 @@
 // Склеп под старым кладбищем: зал предков, шипы, перекрёсток, библиотека, часовня Света, казарма, сокровищница, затопленный зал, могила громилы, галерея пил, тронный зал
-import { THREE, G, U, clamp, damp, rand, pick, dist2, smooth, geo, p as P } from '../core.js';
+import { THREE, G, U, clamp, damp, rand, dist2, smooth, geo, p as P } from '../core.js';
 import { defZone } from '../zone.js';
 import { need, prop, part } from '../assets.js';
-import { needRig, Rig } from '../rig.js';
-import { S } from '../data.js';
+import { needRig } from '../rig.js';
+import { S, maxHp, maxMp } from '../data.js';
 import { SKY, defSky } from '../sky.js';
 import { noiseTex } from '../terrain.js';
 import { addChest } from '../props.js';
 import { KIND, MATS, Field } from '../nodes.js';
-import { MOBS, defMob, spawnMob, mobs, AI } from '../mobs.js';
-import { shoot } from '../combat.js';
-import { burst, spark, quake, buzz, drop, ring } from '../fx.js';
+import { defMob, spawnMob, mobs } from '../mobs.js';
+import { burst, spark, quake, buzz, drop } from '../fx.js';
 import { vfx } from '../vfx.js';
 import { flash } from '../lamps.js';
 import { sfx } from '../audio.js';
 import { look } from '../post.js';
-import { heightAt, roomAt, roomDist, wallColliders, wallOf, walls, bakeLight, drawPlan, cx, RM, N, C, HALF, ROOMS, TOP } from './crypt-map.js';
+import { heightAt, roomAt, roomDist, wallColliders, wallOf, walls, bakeLight, drawPlan, cx, C, HALF, ROOMS } from './crypt-map.js';
 import { X, stoneMat, decalMat, aimCut, flames, motes, mist, water, beam } from './crypt-mat.js';
 import { Kit, shell, trim } from './crypt-art.js';
 import { dress, GEO } from './crypt-rooms.js';
@@ -68,10 +67,10 @@ const mimicG = {}; function mimicMake(m) {
 let MIM, eyeG, eyeM, tonG;
 defMob('mimic', {
   n: 'Мимик', make: mimicMake, hp: 250, dmg: 19, spd: 4.6, r: .7, h: 1.1, k: 1.12, see: 15, range: 2.4, wind: .55, cd: 1.15, lunge: 12, heavy: true, xp: 70, fx: '#a8713f', em: ['#000', 0], loot: [['coin', 14, 20], ['crystal', 1, 2]],
-  init(m) { m.grow = 1; if (m.st === 'sleep') m.hid = true; }, onWake(m) { bite(m); }, die(m) { Zc.boxKey(m.x, m.z); burst(m.x, m.y + .6, m.z, '#ffd24a', 24, 5, .12); },
+  init(m) { m.grow = 1; if (m.st === 'sleep') { m.hid = true; m.D = Object.create(m.D, { dmg: { value: 0, writable: true } }); } }, onWake(m) { bite(m); }, die(m) { Zc.boxKey(m.x, m.z); burst(m.x, m.y + .6, m.z, '#ffd24a', 24, 5, .12); },
   anim(m, dt, time, w, h) { const { b, L, tg, e } = m.M, aw = m.st !== 'sleep', hop = m.v ? Math.abs(Math.sin(m.ph * 1.1)) : 0, gape = !aw ? 0 : w > 0 ? .5 + w * .85 : h > 0 ? 1.35 * (1 - h) : .28 + Math.sin(time * 9) * .1 + hop * .5; m.lid = damp(m.lid || 0, gape, 22, dt); L.rotation.x = -m.lid; b.position.y = hop * .5 + h * .55; b.rotation.x = -w * .35 + h * .5; b.rotation.z = m.v ? Math.sin(m.ph * 1.1) * .16 : 0; const s = 1 - hop * .1; b.scale.set(1 / s, s, 1 / s); tg.visible = aw; tg.scale.z = .5 + m.lid; tg.rotation.x = Math.sin(time * 7) * .12 - m.lid * .15; for (const q of e) q.visible = aw; },
 });
-const bite = m => { if (!m.hid) return; m.hid = false; m.st = 'chase'; m.aggro = 30; m.cd = .5; sfx.mimic(); quake(.6); buzz(80); burst(m.x, m.y + .7, m.z, '#a8713f', 18, 5, .13); vfx.wave(m.x, m.z, 3, '#ffb84a', .4); G.ui.toast('Это мимик!'); };
+const bite = m => { if (!m.hid) return; m.hid = false; m.D.dmg = 19; m.st = 'chase'; m.aggro = 30; m.cd = .5; sfx.mimic(); quake(.6); buzz(80); burst(m.x, m.y + .7, m.z, '#a8713f', 18, 5, .13); vfx.wave(m.x, m.z, 3, '#ffb84a', .4); G.ui.toast('Это мимик!'); };
 
 // ---------- позы спящих: [клип, как просыпается, ускорение, высота]
 const POSE = { floor: ['Skeletons_Inactive_Floor_Pose', 'Skeletons_Awaken_Floor', 1.7, 0], stand: ['Skeletons_Inactive_Standing_Pose', 'Skeletons_Awaken_Standing', 1.1, 0], sit: ['Sit_Chair_Idle', 'Skeletons_Taunt', 1.4, 0], bed: ['Lie_Idle', 'Lie_StandUp', 1.7, .42], cast: ['Ranged_Magic_Spellcasting_Long', 'Skeletons_Taunt', 1.4, 0], gol: ['Melee_2H_Slam', 'Melee_2H_Slam', 1, 0] };
@@ -101,12 +100,12 @@ const SQ = {
   C: new Squad({ near: p => p.z < 25.5 && by('C', 2)(p), set(q) { q.add(spawnMob('bat', -2, 12.4, { stay: true }), spawnMob('bat', 2.2, 11.2, { stay: true })); } }),
   D: new Squad({ near: by('D', 5), set(q) { q.add(asleep('skelwar', 0, -2.5, 0, 'stand', 6.5), asleep('skelrogue', -5.3, 1.2, H, 'stand', 4.5), asleep('skelrogue', 5.3, 1.4, -H, 'stand', 4.5), spawnMob('bat', -2.4, -.6, { stay: true }), spawnMob('bat', 2.6, -.4, { stay: true })); } }),
   E: new Squad({ near: by('E', 5), set(q) { q.add(asleep('skelmage', -30.4, 2.8, H, 'cast', 6), asleep('skelmage', -25.8, 1.4, -1.1, 'cast', 6), asleep('minion', -31.4, 5.9, 2.2, 'floor', 3), asleep('minion', -25.4, -1, .4, 'floor', 3), asleep('minion', -28.2, 6.6, 3, 'floor', 3), asleep('skelrogue', -35, -.6, 1.2, 'stand', 4)); } }),
-  F: new Squad({ near: by('F', 5), set(q) { q.add(asleep('skelwar', 19.7, 2.66, 0, 'sit', 5.5), asleep('skelwar', 23.9, 5.14, PI, 'sit', 5.5), asleep('minion', 21.8, 2.66, 0, 'sit', 5.5), asleep('minion', 19.7, -2.7, PI, 'bed', 4), asleep('minion', 31.4, -2.7, 0, 'bed', 4), asleep('skelwar', 31.6, 1.2, H + .4, 'sit', 5, { elite: true })); } }),
-  G: new Squad({ near: by('G', 5), set(q) { q.add(spawnMob('mimic', 27.6, 22.6, { rot: PI, sleep: .9, stay: true })); } }),
-  H: new Squad({ near: by('H', 4), go: p => inR('H', 3.4)(p), set(q) { q.add(spawnMob('bat', 22, -17, { stay: true }), spawnMob('bat', 27, -12, { stay: true }), spawnMob('bat', 35, -18, { stay: true }), spawnMob('bat', 37, -11, { stay: true }), asleep('skelrogue', 25.6, -15.6, .3, 'stand', 5), asleep('skelrogue', 35.7, -14.4, -2.4, 'stand', 5)); }, waves: [[['minion', 28.6, -12.2], ['minion', 31.6, -16]]] }),
+  F: new Squad({ near: by('F', 5), set(q) { q.add(asleep('skelwar', 19.7, 2.66, 0, 'sit', 5.5), asleep('skelwar', 23.9, 5.14, PI, 'sit', 5.5), asleep('minion', 21.8, 2.66, 0, 'sit', 5.5), asleep('minion', 19.7, -2.7, PI, 'bed', 4), asleep('minion', 31.4, -2.7, 0, 'bed', 4), asleep('skelwar', 31.6, 1.2, H + .4, 'sit', 5, { elite: 'fury' })); } }),
+  G: new Squad({ near: by('G', 5), set(q) { q.add(spawnMob('mimic', 27.6, 22.6, { rot: PI, sleep: .9, stay: true, elite: false })); } }),
+  H: new Squad({ near: by('H', 4), go: p => inR('H', 3.4)(p), set(q) { q.add(spawnMob('bat', 22, -17, { stay: true }), spawnMob('bat', 27, -12, { stay: true }), spawnMob('bat', 35, -18, { stay: true }), spawnMob('bat', 37, -11, { stay: true }), asleep('skelrogue', 25.6, -15.6, .3, 'stand', 5), asleep('skelrogue', 35.7, -14.4, -2.4, 'stand', 5, { elite: 'frost' })); }, waves: [[['minion', 28.6, -12.2], ['minion', 31.6, -16]]] }),
   I: new Squad({ near: () => S.flags.light && Zc.dawn > 0, go: () => Zc.dawn > 2.2, waves: [[['minion', -31.8, -15.4], ['minion', -24.2, -15.2], ['minion', -31.4, -10.4], ['minion', -24.6, -10.2]], [['skelwar', -28, -9.4]]], gap: 9 }),
-  J: new Squad({ near: by('J', 9), set(q) { if (S.flags.cryptKey) { q.add(asleep('skelwar', 32.2, -36.4, 0, 'stand', 7, { elite: true })); return; } const g = q.g = asleep('bonegolem', 32.2, -35.6, 0, 'gol', .01, { hp: 1.35 }); g.D = Object.create(g.D, { die: { value: m => Zc.keyDrop(m.x, m.z) } }); q.add(g); }, back() { Zc.barsJ.set(false); } }),
-  K: new Squad({ near: by('K', 4), set(q) { q.add(asleep('skelwar', -3.1, -19.3, H, 'stand', 6, { elite: true }), asleep('skelwar', 3.1, -18.6, -H, 'stand', 6, { elite: true }), asleep('skelmage', 1.6, -24.4, 0, 'stand', 11)); } }),
+  J: new Squad({ near: by('J', 9), set(q) { if (S.flags.cryptKey) { q.add(asleep('skelwar', 32.2, -36.4, 0, 'stand', 7, { elite: 'stone' })); return; } const g = q.g = asleep('bonegolem', 32.2, -35.6, 0, 'gol', .01, { hp: 1.35, elite: false }); g.D = Object.create(g.D, { die: { value: m => Zc.keyDrop(m.x, m.z) } }); q.add(g); }, back() { Zc.barsJ.set(false); } }),
+  K: new Squad({ near: by('K', 4), set(q) { q.add(asleep('skelwar', -3.1, -19.3, H, 'stand', 6, { elite: 'flame' }), asleep('skelwar', 3.1, -18.6, -H, 'stand', 6, { elite: 'leech' }), asleep('skelmage', 1.6, -24.4, 0, 'stand', 11)); } }),
 };
 // Надписи, которые можно прочитать: x, z, заголовок, строки
 const LORE = [[-9, 25, 'Плита предков', ['Здесь спят смотрители маяка. Двести лет они носили огонь на башню.', 'Последний король велел погасить маяк. Смотрители отказались, и он похоронил их живыми.']], [-31.2, 7.2, 'Дневник чародея', ['День девятый. Король носит посох из костей смотрителей. Пока они стоят рядом, его не берёт ни сталь, ни огонь.', 'Разбей слуг, и щит погаснет. Я бы проверил сам, но дверь заперта снаружи.']], [-30.4, 11.5, 'Записка в костлявой руке', ['Я нашёл его клад и не смог унести. Нежить боится Света: алтарь за библиотекой ещё тёплый.']], [-1.6, 22.2, 'Царапины на полу', ['Три ряда. Сначала дрожат кончики, потом бьют. Не беги. Считай.']]];
@@ -148,9 +147,9 @@ defZone({
   warp(q) { const [x, z, a] = q; sfx.teleport(); spark(G.player.x, G.player.y + .8, G.player.z, '#58c8ff', { n: 30, v: 1.5, up: 3, s: .35, l: .8 }); G.fade(() => { G.player.place(x, z, a); G.cam.yaw = a + PI; G.snapCam(); aimCut(G.player.y); }); },
   victory(on, now) { this.won = on; this.portal.visible = on; this.prize.g.visible = on; this.prizeCol.off = !on; const i = this.chests.indexOf(this.prize); if (on && i < 0) this.chests.push(this.prize); if (!on && i >= 0) this.chests.splice(i, 1); if (on && !now) { this.barsM.set(false); spark(0, -2, -39.7, '#ffe9a0', { n: 40, v: 2, up: 3, s: .4, l: 1.2 }); } },
   interact(p) {
-    const d = (x, z, r) => dist2(p.x, p.z, x, z) < r, F = S.flags; if (d(0, 47.6, 2.1)) return { t: 'Подняться наверх', f: () => G.travel('isle', 'crypt') }; if (!F.light && d(-28, -17.4, 2.2)) return { t: 'Коснуться алтаря', f: () => this.altar() }; if (F.light && d(-28, -17.4, 2) && this.dawn > 6 && (S.hp < 95 || S.mp < 40) && !(this.prayT > G.clock - 60)) return { t: 'Помолиться', f: () => { this.prayT = G.clock; G.player.heal(999); S.mp = 100; sfx.holy(); flash(-28, 2.5, -17, '#fff0b0', 80, 16, .8); spark(p.x, p.y + .6, p.z, '#ffe9a0', { n: 34, v: 1, up: 2.6, s: .3, l: 1 }); G.ui.refresh(); } };
+    const d = (x, z, r) => dist2(p.x, p.z, x, z) < r, F = S.flags; if (d(0, 47.6, 2.1)) return { t: 'Подняться наверх', f: () => G.travel('isle', 'crypt') }; if (!F.light && d(-28, -17.4, 2.2)) return { t: 'Коснуться алтаря', f: () => this.altar() }; if (F.light && d(-28, -17.4, 2) && this.dawn > 6 && (S.hp < maxHp() - 5 || S.gear.staff && S.mp < maxMp() - 20) && !(this.prayT > G.clock - 60)) return { t: 'Помолиться', f: () => { this.prayT = G.clock; G.player.heal(999); S.mp = maxMp(); sfx.holy(); flash(-28, 2.5, -17, '#fff0b0', 80, 16, .8); spark(p.x, p.y + .6, p.z, '#ffe9a0', { n: 34, v: 1, up: 2.6, s: .3, l: 1 }); G.ui.refresh(); } };
     if (!F.cryptGate && d(0, -4.2, 2.6) && p.z > -4.2) return { t: F.cryptKey ? 'Открыть решётку' : 'Осмотреть решётку', f: () => { if (F.cryptKey) this.unlock(); else { sfx.no(); G.ui.toast('Заперто. Костяной ключ у громилы в дальней могиле'); } } }; if (F.cryptGate) { if (d(3, 39.6, 1.3)) return { t: 'К решётке короля', f: () => this.warp([-2.2, 0, PI]) }; if (d(-3.4, -1.4, 1.3)) return { t: 'К выходу', f: () => this.warp([1.4, 40, 0]) }; }
-    if (this.won && d(0, -36.4, 1.7)) return { t: 'Вернуться на остров', f: () => G.travel('isle', 'crypt') }; const m = SQ.G.m[0]; if (m?.hid && m.st === 'sleep' && d(m.x, m.z, 2.2)) return { t: 'Открыть сундук', f: () => bite(m) }; for (const [x, z, n, L] of LORE) if (d(x, z, 1.5)) return { t: 'Прочитать', f: () => { sfx.ui(); G.ui.dialog(n, L); } };
+    if (this.won && d(0, -36.4, 1.3)) return { t: 'Вернуться на остров', f: () => G.travel('isle', 'crypt') }; const m = SQ.G.m[0]; if (m?.hid && m.st === 'sleep' && d(m.x, m.z, 2.2)) return { t: 'Открыть сундук', f: () => bite(m) }; for (const [x, z, n, L] of LORE) if (d(x, z, 1.5)) return { t: 'Прочитать', f: () => { sfx.ui(); G.ui.dialog(n, L); } };
   },
   mood(k) { const M = MOOD[this.room] || MOOD.B; for (const r of SKY.crypt) { r[2].lerp(M.c[0], k); r[8].copy(r[2]); r[5].lerp(M.c[1], k); r[6].lerp(M.c[2], k); r[7] += (M.p - r[7]) * k; } look.tint.lerp(M.c[3], k); this.motes.u.uK.value.copy(M.c[1]).lerp(M.c[2], .3); },
   update(dt, time) {

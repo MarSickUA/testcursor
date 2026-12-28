@@ -25,6 +25,9 @@ defMob('necro', {
   loot: [['soul', 1, 1], ['coin', 40, 40], ['crystal', 4, 4], ['potion', 2, 2]], init(m) { K.staff(m.R); }, ai(m, d, dt, time) { K.ai(m, d, dt, time); }, die(m) { K.fall(m); },
 });
 
+// Чем сильнее оружие героя, тем король крепче: бой держится 45-75 секунд и на втором, и на третьем мече
+const tough = () => { const k = Math.max(...['sword', 'bow', 'staff'].map(k => S.gear[k] ? power(k) : 0)) / 27; return clamp(k < 1 ? .4 + .6 * k : 1 + (k - 1) * 1.2, .78, 3); };
+
 export class King {
   constructor(zone) { // всё, что рисует бой: осколки, кости, лучи, щит и рисунки на полу, по одному вызову
     K = this; this.zone = zone; const g = this.g = new THREE.Group(); zone.group.add(g); this.B = []; this.L = []; this.sv = []; this.wv = []; this.f = this.eye = 1; this.obst = zone.colliders.all.filter(o => !o.wall && dist2(o.x, o.z, X0, Z0) < R - .3).map(o => ({ x: o.x, z: o.z, r: (o.r ?? Math.min(o.hx, o.hz)) + .12 }));
@@ -53,10 +56,10 @@ export class King {
   }
   puff(x, z, n = 9) { const y = heightAt(x, z); vfx.smoke(x, y + .3, z, { n, s: 1.5, color: '#1a1026', l: .8, up: 1.5, v: 1.5 }); spark(x, y + 1.2, z, COL[this.f], { n: 26, v: 3, up: 2.4, s: .34, l: .7, spread: .6 }); }
 
-  // ---------- заставка: решётка падает, глаза загораются, король встаёт. Чем сильнее оружие героя, тем король крепче: бой держится 45-75 секунд
+  // ---------- заставка: решётка падает, глаза загораются, король встаёт.
   *intro() {
     const D = this.doll; this.on = true; this.zone.barsM.set(true); G.cine({ x: X0, z: -43, y: -.75, dist: 6.4, pitch: .16, yaw: 0, t: 3.9 }); sfx.laugh(); yield .9; for (let i = 0; i < 12; i++) { D.gm.color.set(EYE[1]).multiplyScalar(i / 12 * 3.4); yield .04; } G.ui.title('Король костей', 'Он погасил маяк'); flash(X0, 0, -42, EYE[1], 40, 9, .5); yield .7;
-    D.obj.visible = false; const m = this.m = spawnMob('necro', X0, -42.1, { rot: 0, stay: true, hp: clamp(.35 + .65 * Math.max(power('sword'), power('bow'), power('staff')) / 27, .8, 2) }); m.aggro = 99; m.low = m.hold = true; m.R.shot('Skeletons_Taunt_Longer', { fade: .2, speed: 1.15 }); this.puff(X0, -42.1); sfx.roar(); quake(.8); buzz(120); vfx.wave(X0, -42.1, 6, COL[2], .7); this.co = this.life(m); this.wait = 2.3;
+    D.obj.visible = false; const m = this.m = spawnMob('necro', X0, -42.1, { rot: 0, stay: true, hp: tough() }); m.aggro = 99; m.low = m.hold = true; m.R.shot('Skeletons_Taunt_Longer', { fade: .2, speed: 1.15 }); this.puff(X0, -42.1); sfx.roar(); quake(.8); buzz(120); vfx.wave(X0, -42.1, 6, COL[2], .7); this.co = this.life(m); this.wait = 2.3;
   }
   // ---------- порядок боя: два приёма, передышка
   *life(m) {
@@ -114,7 +117,7 @@ export class King {
   // Новая фаза: щит держат слуги. Разбиты все, щит лопается
   *turn(m, f) {
     this.shield = true; yield* this.blink(m, X0, -40.2); m.R.shot('Skeletons_Taunt_Longer', { fade: .15, speed: 1.1 }); sfx.laugh(); quake(.7); buzz(120); vfx.wave(m.x, m.z, 9, COL[f], .8); look.flash = .12; const pts = (f === 2 ? [-1.25, -.45, .45, 1.25] : [-.95, 0, .95]).map(a => [X0 + Math.sin(a) * 6, Z0 + .6 + Math.cos(a) * 5.2]); for (const [x, z] of pts) ring(x, z, 1.1, .9, '#b45cff', null, true); G.ui.toast(f === 2 ? 'Щит держат слуги. Разбей их!' : 'Король в ярости!'); yield .95;
-    this.sv = pts.map(([x, z], i) => { const q = spawnMob(f === 2 ? 'minion' : i === 1 ? 'skelwar' : 'skelrogue', x, z, { rise: true, stay: true, hp: f === 2 ? .85 : .6, dmg: .7 }); if (q) { q.rot = this.aim(q); q.aggro = 99; } return q; }).filter(Boolean); sfx.bones(); m.go = 1;
+    this.sv = pts.map(([x, z], i) => { const q = spawnMob(f === 2 ? 'minion' : i === 1 ? 'skelwar' : 'skelrogue', x, z, { rise: true, stay: true, hp: f === 2 ? .85 : .6, dmg: .7, elite: false }); if (q) { q.rot = this.aim(q); q.aggro = 99; } return q; }).filter(Boolean); sfx.bones(); m.go = 1;
     for (let i = 0; i < 340 && this.sv.some(q => q.hp > 0); i++) { const e = i % (f === 2 ? 30 : 24); if (i > 20 && e === 0) { this.cast(m, 'Ranged_Magic_Spellcasting', .6); this.mark(...this.under(.1), 1.7, 1, 15); } if (f === 3 && i > 20 && e === 12) for (let k = 0; k < 9; k++) this.bolt(k / 9 * 6.283 + i, 5, 10); yield .1; }
     this.shield = m.immune = false; sfx.freeze(); sfx.crit(); quake(.7); buzz(80); G.stop = .08; spark(m.x, mid(m), m.z, '#d8a0ff', { n: 60, v: 6, up: 2.5, s: .36, l: .8, spread: 1 }); burst(m.x, mid(m), m.z, '#b45cff', 18, 6, .14); vfx.wave(m.x, m.z, 5, '#d8a0ff', .5); yield* this.rest(m, 4);
   }

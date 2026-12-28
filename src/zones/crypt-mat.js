@@ -1,6 +1,5 @@
 // Материалы склепа: камень с запечённым светом, опускание стен перед камерой, наклейки, огонь, пыль, туман, вода и лучи
 import { THREE, G, U, FOG, mat, clamp, rng } from '../core.js';
-import { noiseTex } from '../terrain.js';
 import { HALF, LK, floorIx } from './crypt-map.js';
 
 // uCutP: точка, на которую смотрит камера; uCutD: куда смотрит (по земле). Всё, что стоит между ними, опускается

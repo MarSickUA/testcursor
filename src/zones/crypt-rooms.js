@@ -1,5 +1,5 @@
 // Убранство комнат склепа: своя утварь (чаши, саркофаги, статуи, алтарь, трон, очаг, кристаллы) и расстановка
-import { THREE, rng, clamp, noise, geo, p, merge } from '../core.js';
+import { THREE, rng, noise, geo, p, merge } from '../core.js';
 import { prop } from '../assets.js';
 import { cx, floorAt as heightAt, ROOMS } from './crypt-map.js';
 import { trim } from './crypt-art.js';

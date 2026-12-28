@@ -1,7 +1,6 @@
 // Подвижные части склепа: двери, решётка с замком, падающие прутья, шипы, пилы, находки, круги перехода
-import { THREE, G, clamp, damp, rand, dist2, smooth, geo, p, merge } from '../core.js';
-import { Z } from '../zone.js';
-import { prop, part } from '../assets.js';
+import { THREE, G, clamp, rand, dist2, smooth, geo, p, merge } from '../core.js';
+import { part } from '../assets.js';
 import { spark, burst, quake, buzz } from '../fx.js';
 import { vfx } from '../vfx.js';
 import { sfx } from '../audio.js';
