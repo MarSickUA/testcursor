@@ -10,7 +10,7 @@ import { area } from '../combat.js';
 import { sfx } from '../audio.js';
 import { V, RING, POOL, ISLET, FORT, ALTAR, CAMP, GEYSERS, CAGE, NEST, BRIDGES, STONES, SLABS, RIVERS } from './ash-map.js';
 import { lavaL, makeSpouts } from './ash-lava.js';
-import { fang, ribs, skull, bridge, slab, altar, stormGem, nest, egg, geyser, vent, tablet } from './ash-flora.js';
+import { fang, ribs, skull, bridge, slab, altar, stormGem, nest, egg, geyser, vent, tablet, book } from './ash-flora.js';
 import { veins } from './ash-lava.js';
 const PI = Math.PI;
 
@@ -39,7 +39,7 @@ export function buildPlaces(z, terrain, deck, clear) {
   // лагерь погибшей экспедиции
   const cx = CAMP.x, cz = CAMP.z; put('building-tent', cx + 5.2, cz - 3.4, -.9, 1.05, { r: 2.6, tint: '#8a766c' }); put('table-camp', cx - 2.6, cz - 4.6, .4, 1, { r: .9, ...burnt }); for (const [n, x, w, a, s, R] of [['crate-a-big', -2.4, 1.3, .3, 1, .55], ['crate-open', 6.6, 1.6, 1.1, 1, .5], ['barrel', 7.6, .4, 0, 1, .45], ['resource-lumber', -6.2, -2.4, 1.2, 1, .8], ['lantern-standing', -3.2, 2.3, 0, 1.2, 0], ['weaponrack', 1.9, -5.8, 0, 1.2, .4]]) put(n, cx + x, cz + w, a, s, { r: R, ...burnt });
   for (const [n, x, w, a] of [['skull', 1.4, 2.2, .8], ['bone-A', 2, 2.9, 2], ['bone-B', .8, 3, .4], ['ribcage', 2.9, 1.7, 1.2], ['bone-C', -4.4, .6, 1]]) put(n, cx + x, cz + w, a, 1, { up: .1, c: .5 }); for (let i = 0; i < 8; i++) put('stone-chunks-small', cx + .6 + Math.cos(i * .785) * .7, cz - .6 + Math.sin(i * .785) * .7, i, .42, stone); B.add(vent(3), cx + .6, H(cx, cz) - .22, cz - .6, 0, .55); lamp({ x: cx + .6, y: CAMP.h + 1.1, z: cz - .6, c: '#ff8a3a', p: 13, r: 9 }); lamp({ x: cx - 3.2, y: CAMP.h + 1.1, z: cz + 2.3, c: '#ffc070', p: 9, r: 7 }); smoke.push({ x: cx + .6, y: CAMP.h + .4, z: cz - .6, s0: .25, s1: 1.7, up: 7, life: 7, a: .34, dx: 2.4, c: '#8a7c80', n: 4 });
-  addChest(z, { id: 'ash:camp', x: cx + 7.4, z: cz - 6.4, a: -.7, kind: 'chest', loot: { arrow: 20, bandage: 3, cooked: 3, coin: 12 } });
+  put(book(), cx - 2.4, cz + 1.3, 2.7, 1, { up: .89 }); addChest(z, { id: 'ash:camp', x: cx + 7.4, z: cz - 6.4, a: -.7, kind: 'chest', loot: { arrow: 20, bandage: 3, cooked: 3, coin: 12 } });
   // рёбра великана над тропой к форту и череп
   const ax = -13.6, az = 60.6, bx = -31.5, bz = 62.3, ra = Math.atan2(bx - ax, bz - az), nR = 7; for (let i = 0; i < nR; i++) { const k = i / (nR - 1), w = 2.7 + Math.sin(k * 2.7 + .3) * 1, h = 3.3 + Math.sin(k * 2.6 + .35) * 1.6, x = ax + (bx - ax) * k, w1 = az + (bz - az) * k; if (i !== 4) put(ribs(w, h, 1), x, w1, ra + (r() - .5) * .1, 1, { up: -.25 }); else put(ribs(w, h * .55, 1), x, w1, ra, 1, { up: -.25 }); for (const s of [1, -1]) { const X = x + Math.cos(ra) * s * w * .97, Z = w1 - Math.sin(ra) * s * w * .97; col({ x: X, z: Z, r: .42, h: 2 }); clear.push([X, Z, 1.6]); } } put(skull(), -37.2, 67, 2.1, 1.35, { r: 1.5, up: -.1, c: 1.5 }); col({ x: -35.6, z: 65.9, r: 1.1, h: 2 });
   fort(z, put, col, lamp, smoke, stone, burnt);
@@ -93,11 +93,11 @@ export function updatePlaces(z, dt, time, calm) {
   // гейзеры: булькают, предупреждают кругом, бьют столбом кипятка
   const nearG = dist2(p.x, p.z, 66, 29) < 34; spouts.count = 0; if (nearG) for (const g of gy) {
     const t0 = g.t; g.t += dt; const P = 5.4, c = g.t % P, was = t0 % P; if (was < 3.1 && c >= 3.1) { ring(g.x, g.z, 2.5, 1, '#ff7a3a'); g.warn = 1; } if (c > 3.1 && c < 4.1 && Math.random() < dt * 30) spark(g.x + rand(-.7, .7), g.y + .5, g.z + rand(-.7, .7), '#c8fbff', { up: 2.4, v: .5, s: .22, l: .5, g: 4 });
-    if (was < 4.1 && c >= 4.1) { sfx.geyser(); if (dist2(p.x, p.z, g.x, g.z) < 16) quake(.3); area({ x: g.x, z: g.z, r: 2.2, dmg: 45, kb: 1.6 }); burst(g.x, g.y + .6, g.z, '#e8d9b4', 9, 6, .1); vfx.wave(g.x, g.z, 3, '#bff6ff', .4); }
+    if (was < 4.1 && c >= 4.1) { sfx.geyser(g.x, g.z); if (dist2(p.x, p.z, g.x, g.z) < 16) quake(.3); area({ x: g.x, z: g.z, r: 2.2, dmg: 45, kb: 1.6 }); burst(g.x, g.y + .6, g.z, '#e8d9b4', 9, 6, .1); vfx.wave(g.x, g.z, 3, '#bff6ff', .4); }
     const on = c >= 4.1 ? Math.min(1, (c - 4.1) / .12) * clamp((P - c) / .35) : 0; if (on && !p.dead && !p.rolling && dist2(p.x, p.z, g.x, g.z) < 2.15) G.hurt(26, g.x, g.z); if (on && Math.random() < dt * 40) spark(g.x + rand(-1, 1), g.y + rand(3, 7), g.z + rand(-1, 1), '#d8fbff', { up: 1, v: 3, s: .3, l: .7, g: 9 }); if (on > .01) spouts.setMatrixAt(spouts.count++, _m.compose(_v.set(g.x, g.y + .2, g.z), _q.identity(), _s.set(1.15, 7.5 * on, 1.15)));
   } spouts.instanceMatrix.needsUpdate = true;
   // после победы лава у гнезда застывает плитами
-  up = damp(up, calm > .6 ? 1 : 0, 1.6, dt); if (slabs.k !== up) { slabs.k = up; slabs.visible = up > .02; SLABS.forEach(([x, w], i) => { const y = RING.y - 1.3 + up * 2.05 + i * .06; slabs.setMatrixAt(i, _m.compose(_v.set(x, y, w), _q.identity(), _s.setScalar(1))); deckOff[i].y = up > .5 ? y : -9; }); slabs.instanceMatrix.needsUpdate = true; }
+  up = damp(up, calm > .5 ? 1 : 0, 2.6, dt); if (slabs.k !== up) { slabs.k = up; slabs.visible = up > .02; SLABS.forEach(([x, w], i) => { const y = RING.y - 1.3 + up * 2.05 + i * .06; slabs.setMatrixAt(i, _m.compose(_v.set(x, y, w), _q.identity(), _s.setScalar(1))); deckOff[i].y = y > RING.y + .35 ? y : -9; }); slabs.instanceMatrix.needsUpdate = true; }
   z.eggs.vein.value = .7 + Math.sin(time * 1.3) * .3 + calm * .5; for (const n of NOTES) if (!S.flags['ash_' + n.id] && dist2(p.x, p.z, n.x, n.z) < 20 && Math.random() < dt * 5) spark(n.x + rand(-.5, .5), z.heightAt(n.x, n.z) + rand(.6, 1.7), n.z + rand(-.5, .5), '#ffd27a', { up: .7, v: .15, s: .16, l: 1.4 });
 }
 export const enterPlaces = calm => { zap = 0; up = calm; slabs.k = -1; };

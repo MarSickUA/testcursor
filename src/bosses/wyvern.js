@@ -2,6 +2,7 @@
 import { THREE, G, clamp, lerp, damp, smooth, angDiff, rand, pick, dist2, noise, geo, p as part, merge } from '../core.js';
 import { defMob, MOBS, FLY, mobs, spawnMob, face } from '../mobs.js';
 import { shoot, field } from '../combat.js';
+import { Rig } from '../rig.js';
 import { S } from '../data.js';
 import { ring, burst, spark, quake, buzz } from '../fx.js';
 import { vfx } from '../vfx.js';
@@ -181,9 +182,23 @@ function frame(m, dt) {
   c.fit = lerp(1, P ? 1 + clamp(m.alt - 3, 0, 2.5) * .14 : 1.16 + clamp(m.alt - 2, 0, 3) * .1, b); const d = c.dist * c.zoom, n = P ? .24 : .26, sp = sn(c.pitch), cp = cs(c.pitch), top = (n * (d - fwd * cp) - fwd * sp) / (cp - n * sp) - 1.2; // выше поднимать взгляд нельзя: герой уйдёт под кнопки
   lift = damp(lift, clamp(m.alt * .5 + .3, 0, Math.max(0, top)), 4, dt); c.y += lift * b * (1 - Math.exp(-6 * dt));
 }
+// ---------- первый приезд: дракон вырывается из кратера, рычит и проносится над камерой и пристанью к морю. Кукла, не враг. Точки пути: [секунда, x, y, z]
+let FB = null; const WAY = [[0, 4, 9, -51], [.7, 4, 17, -51], [1.3, 4, 38, -49], [1.75, 4, 41, -47], [2.6, 4, 40, -45], [3.25, 4.5, 36.5, -14], [4.15, 8, 33, 62], [4.75, 9, 29, 116], [5.7, 14, 40, 210]];
+export const endFly = () => { FB?.R.dispose(); FB = null; };
+export function flyby(group) {
+  if (S.flags.dragon) return; endFly(); const R = new Rig('wyvern', { ...MOBS.wyvern.look, scale: 1.75 }), m = FB = { R, g: R.obj, sc: 1.75, ft: 0, rot: 0, fl: 0, say: 0 }; dress(m); R.loop('Flying', { speed: 1.7 }); R.m.vein.value = 2.2; R.m.lit(1); m.g.position.set(4, 9, -51); group.add(m.g);
+}
+function flyTick(dt) {
+  const m = FB, o = m.g.position, t = m.ft += dt; if (t > 5.6) return endFly(); let i = 0; while (t > WAY[i + 1][0]) i++; const a = WAY[Math.max(0, i - 1)], b = WAY[i], c = WAY[i + 1], d = WAY[Math.min(WAY.length - 1, i + 2)], h = c[0] - b[0], k = (t - b[0]) / h, q = k * k, w = q * k, z0 = o.z, y0 = o.y, P = j => (2 * w - 3 * q + 1) * b[j] + (w - 2 * q + k) * h * (c[j] - a[j]) / (c[0] - a[0]) + (3 * q - 2 * w) * c[j] + (w - q) * h * (d[j] - b[j]) / (d[0] - b[0]);
+  o.set(P(1), P(2) - (port() ? 0 : 5.5 * smooth(1.4, 3.6, t)), P(3)); const dash = t > 2.6; m.nk = dash ? .05 : .6; m.hxT = dash ? .1 : .35; m.hyT = !dash && t > 1.5 ? .25 + Math.sin(t * 9) * .14 : 0; m.rot = damp(m.rot, !dash && t > 1.2 ? .62 : .04, 7, dt); m.g.rotation.y = m.rot; m.want = dash ? { dive: smooth(2.6, 3, t) * smooth(5.4, 4.7, t), lean: 1.3, head: 1, neck: 1 } : t > 1.35 ? { wide: 1, lean: -.15, head: 1, neck: 1 } : { up: Math.sin(t * 15) * .5 + .5, down: .5 - Math.sin(t * 15) * .5, lean: -.35, head: 1, neck: 1 }; if (dash) for (const q of ['dive', 'lean']) m.ps[q] = damp(m.ps[q], m.want[q], 9, dt); m.R.update(dt);
+  if (t > .45 && t < 1.7) flames(dt, 130, q => flame(4 + rand(-5, 5), 21, -49 + rand(-4, 4), rand(-9, 9), rand(14, 34), rand(-3, 6), 2, rand(4.5, 8.5) * q, rand(.7, 1.2), .8)); if (t > .5 && !m.say) { m.say = 1; quake(.9); buzz(120); sfx.slam(); flash(4, 30, -40, '#ff7a2a', 900, 80, 1.2); spark(4, 26, -46, '#ffb04a', { n: 60, v: 22, up: 26, s: 1.1, l: 1.7, g: 16, spread: 3 }); }
+  if (t > 1.6 && m.say < 2) { m.say = 2; sfx.roar(); quake(1); buzz(160); flash(4, 44, -36, '#ffa04a', 900, 80, 1); } if (t > 1.6 && t < 2.45) { m.R.bonePos('Nose', nose); flames(dt, 130, q => { const u = 1.15 + rand(-.16, .16), v = rand(16, 40); flame(nose.x, nose.y, nose.z, sn(u) * v, rand(-1, 7), cs(u) * v, .6, rand(2.6, 5) * q, rand(.4, .7), .3); }); }
+  if (dash) { flames(dt, 70, q => flame(o.x + rand(-5, 5), o.y + rand(4, 8), o.z - rand(6, 11), rand(-2, 2), 1, (o.z - z0) / dt * .35, .6, rand(1.4, 2.6) * q, .45)); if (m.say < 3) { m.say = 3; sfx.wing(); } if (t > 4.45 && m.say < 4) { m.say = 4; sfx.wing(); quake(1); const p = hero(); vfx.wave(p.x, p.z, 9, '#cbb7ac', .8); vfx.smoke(p.x, p.y + .2, p.z, { n: 10, s: 1.3, color: '#b0a4a0', v: 6 }); } }
+}
 // Зовётся каждый кадр островом: кладёт дракона спать, следит за уходом героя, держит камеру на драконе
 let cur = null, camT = 0, back = 0;
 export function dragonTick(dt) {
+  if (FB && dt > 0) flyTick(dt);
   const p = G.player, d = dist2(p.x, p.z, V.x, V.z), c = G.cam; if (cur && !mobs.includes(cur)) cur = null; const m = cur, on = m && m.awake && m.hp > 0; if (camT && !on && m?.st !== 'dead') { camT = lift = 0; back = 2; } if (back > 0) { back -= dt; c.pitch = damp(c.pitch, port() ? .4 : .34, 2.5, dt); c.dist = damp(c.dist, 10.5, 2.5, dt); }
   if (!m) { if (S.flags.dragon || p.dead || d > 60) return; cur = spawnMob('wyvern', BED[0], BED[1], { sleep: 13.5, far: 78 }); if (cur) reset(cur, true); return; }
   const nap = m.st === 'sleep', M = m.R.m; M.eye.value = damp(M.eye.value, nap || m.st === 'dead' ? 0 : m.st === 'down' ? .5 : 1, 5, dt); M.lit(m.lt = damp(m.lt ?? .3, nap ? .28 : m.st === 'dead' ? .1 : m.st === 'down' ? .5 : [0, 1, 1.25, 1.5][m.ph1], 5, dt)); M.vein.value = damp(M.vein.value, nap ? .3 + Math.sin(m.ph * 1.4) * .12 : m.st === 'dead' ? .1 : [0, .85, 1.5, 2.3][m.ph1] * (m.st === 'wind' ? 1.7 : m.st === 'down' ? .45 : 1), 4, dt);
