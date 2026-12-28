@@ -28,6 +28,6 @@ OUT=/tmp/shots node tools/shot.js tools/play/story.js 8099 400 800
 1. В отдельной папке: `npm i @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions meshoptimizer sharp` и копия `build-assets.mjs`.
 2. Исходники (все CC0): `npm pack @nice2dev/assets-3d-games@1.1.0 @netforge/asset-library-files@0.2.0`, распаковать; KayKit Halloween Bits 1.0 с GitHub автора.
 3. `node build-assets.mjs <nice2dev/package> <netforge/package> <halloween bits>/Assets/gltf <куда сложить>`
-4. `node tools/prune-assets.mjs` покажет, какие модели и движения код не зовёт; с `--write` уберёт их. Если понадобилась убранная модель, пройти шаги 1-3 заново.
+4. `node tools/prune-assets.mjs` покажет, какие модели и движения код не зовёт; с `--write` уберёт их. Полные наборы лежат в истории: `git checkout 64aca32 -- assets` вернёт их, потом снова шаг 4. Списки `docs/props.txt` и `docs/clips.txt` описывают полные наборы.
 
 Имена предметов с размерами: `docs/props.txt`. Клипы и кости: `docs/clips.txt`.
