@@ -14,13 +14,13 @@ module.exports = p => p.evaluate(() => {
       return `${k.padEnd(11)} ${w.padEnd(6)} ${m.hp <= 0 ? 'убит за ' + t.toFixed(1) + 'с' : 'ЖИВ ' + Math.round(m.hp) + '/' + Math.round(m.max)}  урон по герою ${Math.round(dmg)} (${hits})  ${[...st].join(',')}`; },
     // Бой с хозяином, который уже появился: меч вблизи и лук по летающему, или только оружие w. Здоровье каждый кадр полное, полученный урон считается
     boss(T = 150, w) {
-      const p = G.player, S = D.S, mv = G.move; let t = 0, m = null, dmg = 0, hits = 0; G.move = new Proxy({ l: 0, a: 0 }, { set(o, k, v) { if (k === 'bl') o.l = v; if (k === 'ba') o.a = v; return true; } });
+      const p = G.player, S = D.S, mv = G.move; let t = 0, m = null, dmg = 0, hits = 0, seen = false; G.move = new Proxy({ l: 0, a: 0 }, { set(o, k, v) { if (k === 'bl') o.l = v; if (k === 'ba') o.a = v; return true; } });
       while (t < T) {
-        BOT.modal(); m = mobs.find(m => m.D.boss && m.hp > 0); if (!m && t > 6) break; S.st = Math.max(S.st, 50); S.mp = Math.max(S.mp, 45); S.inv.arrow = 50;
+        BOT.modal(); m = mobs.find(m => m.D.boss && m.hp > 0); seen ||= !!m; if (!m && t > 6) break; S.st = Math.max(S.st, 50); S.mp = Math.max(S.mp, 45); S.inv.arrow = 50;
         if (m) { const d = Math.hypot(m.x - p.x, m.z - p.z), a = Math.atan2(m.x - p.x, m.z - p.z), up = (m.alt || 0) > 1.4, k = w || (up ? 'bow' : 'sword'), far = k !== 'sword'; if (S.weapon !== k) { S.weapon = k; p.equip(); } G.move.bl = d > (far ? 9 : 1.6 + m.D.r) ? 1 : 0; G.move.ba = a; if (far || d < 3 + m.D.r) p.attack(); if (Math.random() < .02) p.skill(); }
         S.hp = D.maxHp(); const h = S.hp; G.step(1 / 30); if (S.hp < h - 1) { dmg += h - S.hp; hits++; } t += 1 / 30;
       }
-      G.move = mv; S.hp = D.maxHp(); return (m ? `ЖИВ ${m.k} ${Math.round(m.hp)}/${Math.round(m.max)} ${m.st}` : `победа за ${t.toFixed(0)}с`) + `, урон по герою ${Math.round(dmg)} (${hits})`;
+      G.move = mv; S.hp = D.maxHp(); return (m ? `ЖИВ ${m.k} ${Math.round(m.hp)}/${Math.round(m.max)} ${m.st}` : seen ? `победа за ${t.toFixed(0)}с` : 'ХОЗЯИН НЕ ПОЯВИЛСЯ') + `, урон по герою ${Math.round(dmg)} (${hits})`;
     },
     use() { const it = G.player.interact(); it?.f(); return it?.t; },
     say() { const L = []; for (let i = 0; i < 60 && !$('#modal').hidden; i++) { const t = $('#modal p')?.textContent; if (t !== L.at(-1)) L.push(t); const b = $('#modal [data-n]') || $('#modal [data-x]') || $('#modal .go') || $('#modal button'); b.click(); } return L; },
