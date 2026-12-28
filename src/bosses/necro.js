@@ -55,7 +55,7 @@ export class King {
     this.on = this.over = this.shield = this.gone = false; this.m = this.co = this.ray = null; this.f = this.eye = 1; this.B.length = this.L.length = this.wv.length = 0; this.sv = []; this.sigK = 0; this.dropCage(); for (const o of this.fx) o.visible = false;
     if (S.flags.necro) { this.doll?.dispose(); this.doll = null; return; } if (!this.doll) { const D = this.doll = new Rig('necromancer', { scale: 1.55, rim: 2.6 }); this.staff(D); D.loop('Sit_Chair_Idle', { fade: 0, speed: .5 }); D.obj.position.set(X0, -1.86, -43.32); this.g.add(D.obj); D.update(.01); } this.doll.obj.visible = true; this.doll.gm.color.set('#1c3038');
   }
-  puff(x, z, n = 9) { const y = heightAt(x, z); vfx.smoke(x, y + .3, z, { n, s: 1.5, color: '#1a1026', l: .8, up: 1.5, v: 1.5 }); spark(x, y + 1.2, z, COL[this.f], { n: 26, v: 3, up: 2.4, s: .34, l: .7, spread: .6 }); }
+  puff(x, z, n = 9) { const y = heightAt(x, z); vfx.smoke(x, y + .3, z, { n, s: 1.5, color: '#43306e', l: .8, up: 1.5, v: 1.5 }); spark(x, y + 1.2, z, COL[this.f], { n: 26, v: 3, up: 2.4, s: .34, l: .7, spread: .6 }); }
 
   // ---------- заставка: решётка падает, глаза загораются, король встаёт.
   *intro() {
