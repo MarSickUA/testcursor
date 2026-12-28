@@ -32,6 +32,7 @@ button:disabled{opacity:.62}.act:disabled{background:linear-gradient(#d9c9a4,#bf
 #floats{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 .dmg{position:absolute;left:0;top:0;font-weight:900;font-size:22px;color:#fff;-webkit-text-stroke:5px #1a1024;paint-order:stroke fill;white-space:nowrap}
 .dmg.crit{color:#ffd23e;font-size:32px}.dmg.hurt{color:#ff6a5a;font-size:26px}.dmg.heal,.dmg.food{color:#8dffab}.dmg.fire,.dmg.dot{color:#ffb14a}.dmg.ice{color:#9be8ff}.dmg.storm{color:#ffe45a}.dmg.light{color:#fff3b8}.dmg.dot,.dmg.block{font-size:18px}.dmg.block{color:#d6dde6}.dmg.dodge{color:#9be8ff;font-size:26px}.dmg.elite{color:#ffb52e;font-size:20px}
+.bub{position:absolute;left:0;top:0;max-width:220px;padding:7px 12px 8px;border-radius:14px;background:var(--paper,#f6e7c4);border:2px solid #4a2a17;color:#3a2113;font-weight:700;font-size:14px;line-height:1.2;text-align:center;opacity:0;transition:opacity .18s;box-shadow:0 3px 0 #0003;will-change:transform}.bub.on{opacity:1}.bub::after{content:'';position:absolute;left:50%;bottom:-8px;width:12px;height:12px;margin-left:-7px;background:inherit;border:solid #4a2a17;border-width:0 2px 2px 0;transform:rotate(45deg)}
 
 #hud{position:fixed;inset:0;pointer-events:none;transition:opacity .4s}.title #hud{opacity:0;visibility:hidden}#hud button{pointer-events:auto}
 /* герой и полоски */

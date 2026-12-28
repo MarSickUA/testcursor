@@ -3,12 +3,12 @@ import { G, U, clamp, pick } from './core.js';
 import { Z } from './zone.js';
 import { KIND } from './nodes.js';
 import { S, GEAR, PERKS, STAGES, SPELLS, FOOD, WEAPONS, foodPick, have, pay, give, maxHp, maxMp, xpNeed } from './data.js';
-import { nearBuild, stopPlace, confirmPlace, rotatePlace } from './builds.js';
+import { stopPlace, confirmPlace, rotatePlace } from './builds.js';
 import { boss } from './mobs.js';
 import { sfx, setSound, setVolume } from './audio.js';
 import { $, icons, opt, saveOpt, img, scale, set, tog, src, restart, cost, paper } from './ui-kit.js';
 import { extraIcons, heroShot } from './ui-snap.js';
-import { sheet, craftable, ABOUT } from './ui-sheet.js';
+import { sheet, craftable, station, ABOUT } from './ui-sheet.js';
 import { bakeMap, mini, compass, track } from './ui-map.js';
 import { dialog, shop, face } from './ui-talk.js';
 import { heroes, titleFrame, endTitle, TIPS } from './ui-title.js';
@@ -42,7 +42,7 @@ export const ui = {
   refresh() { cur = ''; if (!$('#sheet').hidden) sheet.draw(); },
   draw() { sheet.draw(); },
   craft(r, n = 1) {
-    let k = 0; for (; k < n && have(r.cost) && (!r.near || nearBuild(r.near)); k++) { pay(r.cost); if (r.gear) { S.gear[r.gear] = r.lvl; G.addXp(15 * r.lvl); if (WEAPONS.includes(r.gear)) S.weapon = r.gear; G.player.equip(); ui.done('Сделано', GEAR[r.gear][r.lvl].n, r.gear + r.lvl); break; } give(r.item, r.out || 1); }
+    let k = 0; for (; k < n && have(r.cost) && station(r); k++) { pay(r.cost); if (r.gear) { S.gear[r.gear] = r.lvl; G.addXp(15 * r.lvl); if (WEAPONS.includes(r.gear)) S.weapon = r.gear; G.player.equip(); ui.done('Сделано', GEAR[r.gear][r.lvl].n, r.gear + r.lvl); break; } give(r.item, r.out || 1); }
     if (k) { if (r.item) ui.gain(r.item, k * (r.out || 1)); sfx.craft(); cur = ''; ui.refresh(); }
   },
   toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 1500 + t.length * 26); },

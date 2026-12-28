@@ -10,6 +10,7 @@ import { vfx } from './vfx.js';
 import { Batch, propMat } from './assets.js';
 import { sfx } from './audio.js';
 import { G3 } from './ui-snap.js';
+import { MILL } from './zones/isle-places.js';
 import { num, rewards, cost } from './ui-kit.js';
 
 export const folk = {}; // имя жителя → {x, z}: где он сейчас. Заполняет camp.js
@@ -39,7 +40,7 @@ export const SIDE = [
     acts: () => watch ? [] : dark() ? [{ t: 'Начать дозор', go: true, f: startWatch }] : [{ t: 'Дождаться темноты', go: true, f: () => G.fade(() => { S.tod = .665; }) }] },
   // откроет Король костей
   { id: 'mill', n: 'Торговка Марта', t: 'Крылья для мельницы', h: '20 древесины, 20 камня и 4 слитка', k: 1, cost: { wood: 20, stone: 20, ingot: 4 }, ic: 't_build', open: () => F('necro'), give: { coin: 14, cooked: 3 },
-    ask: ['Мельница стоит, а крылья нет. Без муки не будет ни хлеба, ни пирогов, ни меня в духе.', 'Нужны доски, камень под жёрнов и немного железа.'], wait: ['Двадцать досок, двадцать камней, четыре слитка. Я всё записала, я торговка.'], thanks: ['Крутится! Послушай, как поёт.', 'Заходи раз в день: свежий хлеб за мной.'], after: 'Мука такая белая, что жалко месить. Но я справляюсь.', got: () => { S.flags.mill = 1; } },
+    ask: ['Видел мельницу под горой? Сама стоит, а крылья на земле валяются. Без муки не будет ни хлеба, ни пирогов, ни меня в духе.', 'Нужны доски, камень под жёрнов и немного железа. Остальное сделаю криком.'], wait: ['Двадцать досок, двадцать камней, четыре слитка. Я всё записала, я торговка.'], thanks: ['Давай сюда. Парни уже на крыше, я их туда загнала с утра.', 'Заходи раз в день: обед за мной.'], after: 'Мука такая белая, что жалко месить. Но я справляюсь.', at: () => [MILL.x, MILL.z], got: () => { setTimeout(() => G.cine({ x: MILL.x, z: MILL.z + 4, y: MILL.h + 6, dist: 20, pitch: .25, yaw: .3, t: 4, far: true })?.then?.(() => G.ui.title('Мельница крутится', 'Марта ждёт на обед')), 700); } },
   { id: 'candle', n: 'Травница Яра', t: 'Пять свечей', h: 'Зажги пять свечей на старом кладбище', k: 5, ic: 's_light', open: () => F('necro'), at: () => near(dead()), spots: () => dead(), give: { soul: 1, mpotion: 1 },
     ask: ['Король пал, а мёртвым не спится. Темно им.', 'Зажги пять свечей на старом кладбище. Только не чихай, они обидчивые.'], wait: ['Свечи стоят между могил. Огонь у тебя найдётся.'], thanks: ['Слышишь? Ничего. Они наконец спят.', 'Этот камень принёс светлячок. По-моему, он для тебя.'], after: 'На кладбище теперь поют сверчки. Говорят, публика благодарная.' },
   { id: 'war', n: 'Следопыт Тин', t: 'Последний караул', h: 'Воины и чародеи всё ещё стоят на посту в склепе', k: 5, kill: ['skelwar', 'skelmage'], zone: 'crypt', ic: 'bone', open: () => F('necro'), give: { mpotion: 2, coin: 25, arrow: 20 },
@@ -61,7 +62,7 @@ export const side = id => ({ ...raw(id), n: prog(by[id]) });
 // lock: рано; new: можно взять; on: делаем; ready: пора сдавать; done
 export const sideState = q => { const s = raw(q.id); return s.done ? 'done' : s.on ? prog(q) >= q.k ? 'ready' : 'on' : S.flags.camp && (!q.open || q.open()) ? 'new' : 'lock'; };
 export const follow = id => { if (id) S.flags.follow = id; else delete S.flags.follow; };
-export const mark = n => { let m = ''; for (const q of SIDE) if (q.n === n) { const s = sideState(q); if (s === 'ready') return s; if (s === 'new') m = s; } return m; }; // значок над головой
+export const mark = n => { let m = ''; if (!S.flags.camp) return n === 'Капитан Бран' ? 'new' : ''; for (const q of SIDE) if (q.n === n) { const s = sideState(q); if (s === 'ready') return s; if (s === 'new') m = s; } return m; }; // значок над головой
 
 // ---------- ход
 const near = L => { const p = G.player; let b = null, bd = 1e9; for (const [x, z] of L) { const d = dist2(x, z, p.x, p.z); if (d < bd) { bd = d; b = [x, z]; } } return b; };

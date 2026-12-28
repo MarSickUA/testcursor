@@ -3,6 +3,7 @@ import { G } from './core.js';
 import { Z } from './zone.js';
 import { S, ITEMS, GEAR, RECIPES, BUILD, PERKS, QUESTS, FOOD, HEROES, TROPHIES, trophy, have, bonus, perk, maxHp, maxMp } from './data.js';
 import { nearBuild, startPlace, builds } from './builds.js';
+import { campFire } from './camp.js';
 import { sfx } from './audio.js';
 import { $, icons, img, svg, num, cost, rewards, plural } from './ui-kit.js';
 import { heroShot } from './ui-snap.js';
@@ -22,7 +23,7 @@ export const ABOUT = {
 };
 const TROPHY = { alpha: 'fang', queen: 'pk_hp', necro: 'bone', won: 't_main', dragon: 'scale' }, trophies = () => { const L = TROPHIES.filter(t => trophy(t.f)); return L.length ? `<h3>Трофеи</h3><div class="chips">${L.map(t => `<span class="chip tr">${img(TROPHY[t.f] || 'soul')}<span>${t.n}<small>${t.d}</small></span></span>`).join('')}</div>` : ''; };
 const FILT = [['all', 'Всё'], ['arms', 'Оружие'], ['armor', 'Броня'], ['tools', 'Инструменты'], ['goods', 'Припасы']], kindOf = r => !r.gear ? 'goods' : ['sword', 'bow', 'staff'].includes(r.gear) ? 'arms' : ['shield', 'armor'].includes(r.gear) ? 'armor' : 'tools';
-const next = r => !r.gear || S.gear[r.gear] === r.lvl - 1, station = r => !r.near || nearBuild(r.near);
+const next = r => !r.gear || S.gear[r.gear] === r.lvl - 1, campHeat = r => r.near === 'fire' && campFire(); export const station = r => !r.near || nearBuild(r.near) || campHeat(r);
 export const craftable = () => RECIPES.filter(r => next(r) && have(r.cost) && station(r));
 const times = r => Math.min(...Object.entries(r.cost).map(([k, n]) => num(k) / n | 0));
 // Было и станет: одно число, по которому сравнивают вещь
