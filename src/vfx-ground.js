@@ -14,9 +14,9 @@ void main(){ if(g2.w<=0.||uFar>.5&&g0.w>10.5||uFar>.5&&g0.w<7.5){gl_Position=vec
   vec2 p=position.xz*g1.xy; float s=sin(g0.z),c=cos(g0.z); vec3 w=vec3(g0.x+p.x*c+p.y*s,texelFetch(uH,ivec2(int(vi),int(slot)),0).r+.05,g0.y-p.x*s+p.y*c);
   vec4 mv=viewMatrix*vec4(w,1.),q=projectionMatrix*mv,n=projectionMatrix*vec4(mv.xy,min(mv.z+.3,-.35),1.); q.z=n.z/n.w*q.w; gl_Position=q; vec3 am=mix(vec3(1.),uAmb,g4.w);
   vP=p; vC=vec4(g2.rgb*am,g2.w*(1.-smoothstep(uFogR.x,uFogR.y,length(w-cameraPosition)))*(uFar>.5?.36:1.)); vD=vec4(g3.rgb*am,g3.w); vQ=vec4(g1.xy,g1.z,g0.w); vS=vec4(g4.xyz,g5.x); }`;
-const FS = `uniform sampler2D uMap;uniform float uTime;varying vec2 vP;varying vec4 vC,vD;varying vec4 vQ;varying vec4 vS;
+const FS = `uniform sampler2D uMap;uniform float uTime;varying vec2 vP;varying vec4 vC,vD;varying vec4 vQ;varying vec4 vS; // vQ.w: вид пятна. По дороге 4 превращается в 3.9999, поэтому округляем
 float th(float x){return clamp(x,0.,1.);}
-void main(){ float k=vQ.w,p=vQ.z,add=vD.w,a=0.; vec2 u=vP/vQ.xy; vec3 c=vC.rgb; float al=vC.a;
+void main(){ float k=floor(vQ.w+.5),p=vQ.z,add=vD.w,a=0.; vec2 u=vP/vQ.xy; vec3 c=vC.rgb; float al=vC.a;
   if(k<7.5){ // пятно из атласа. vS.x: насколько проявилось от середины, vS.y: сколько жара в прожилках
     float s=sin(vS.z),q=cos(vS.z); vec2 r=mat2(q,-s,s,q)*u; float d=length(r); if(d>1.)discard; vec4 t=texture2D(uMap,vec2(mod(k,4.)*.25,.5+floor(k/4.)*.25)+(r*.49+.5)*.25); float v=th((vS.x*1.35-d-t.b*.3)*5.);
     a=t.r*v; c=mix(vC.rgb,vD.rgb,th(t.g*vS.y)); add=mix(0.,vD.w,k>3.5&&k<5.5?1.:th(t.g*vS.y)); }
