@@ -5,7 +5,7 @@ import { packTint } from './nature-mat.js';
 const h1 = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); }, near = (f, x, z, r, ok) => { let c = 0; f.near(x, z, r, n => { if (ok(n) && dist2(n.x, n.z, x, z) < r) c++; }); return c; };
 export const isTree = n => n.kind === 'oak' || n.kind === 'pine' || n.kind === 'palm';
 // Осенние и цветущие кроны: перекраска целиком (w = 0), остальные зелёные чуть разные (w = 1)
-const AUTUMN = [[1.75, .72, .1], [1.8, 1.05, .16], [1.65, .42, .14], [1.5, .9, .12]], PETAL = [[1, 1, 1], [1, .82, .2], [1, .45, .62], [.62, .5, 1], [1, .3, .2], [.5, .68, 1]];
+const AUTUMN = [[1.75, .72, .1], [1.8, 1.05, .16], [1.65, .42, .14], [1.5, .9, .12]], PETAL = [[.74, .74, .76], [.86, .56, .05], [.86, .20, .36], [.42, .26, .86], [.88, .15, .08], [.24, .40, .90]]; // приглушены: на полуденном солнце светлые лепестки выгорают в белое
 const CAP = [packTint(1.5, .13, .06), packTint(.95, .5, .2), packTint(.12, .95, 1.35)], green = (a, b, k = 1) => { const w = (a - .5) * .5, v = (.88 + b * .26) * k; return packTint(v * (1 + w * .9), v, v * (1 - w * .8)); };
 export function lookOf(n, f) {
   const a = h1(n.x, n.z), b = h1(n.z + 7, n.x), c = h1(n.x * 3 + 1, n.z); n.seed = a; n.w = 1; n.tint = green(b, c); n.vy = .9 + b * .24; n.vx = .94 + c * .16; n.vr = 0;
