@@ -57,6 +57,10 @@ for(int i=0;i<NUM_POINT_LIGHTS;i++){{vec3 l=pointLights[i].position-p;float d=le
 return L*RECIPROCAL_PI;}`;
 export const litUniforms = () => ({ ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...U });
 export const OUT = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
+// Умножить прямой свет солнца на выражение k, не трогая саму строку #include: её ищут и другие дополнения
+export const sunBy = k => `#define getDirectionalLightInfo(a,b) getDirectionalLightInfo(a,b);b.color*=${k}
+#include <lights_fragment_begin>
+#undef getDirectionalLightInfo`;
 export const DITHER = 'float dith(){return fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));}';
 
 // Оттенок экземпляра одним числом: множители r, g, b от 0 до 2
@@ -105,7 +109,13 @@ export function floraMat({ herb, see = 1, wrap = .38 } = {}) {
         #else
         if(a<.4) discard;
         #endif
-        if(vK.x>.004){ float c=vK.z<.5?vK.x*smoothstep(.55,1.5,vK.y):vK.x; if(dith()<c*1.02) discard; }
+        if(vK.x>.004){ float c=vK.z<.5?vK.x*smoothstep(.95,1.15,vK.y):vK.x;
+        #ifdef ALPHA_TO_COVERAGE
+        a*=clamp(1.-c*1.12+(dith()-.5)*.24,0.,1.); if(a<.12) discard;
+        #else
+        if(dith()<c*1.02) discard;
+        #endif
+        }
         vec3 c=vC*(.22+t.r*1.12); c*=vK.z>.5?mix(vec3(.8,.95,1.1),vec3(1.24,1.05,.72),t.g):vec3(1.); c=mix(c,vec3(1.,.62,.08)*(.4+t.r*.7),t.b);
         c=c*vL+c*vS*uSee; gl_FragColor=vec4(applyFog(c,vP-cameraPosition,cameraPosition.y),a);${OUT}}` });
   m.defaultAttributeValues = { color: [1, 1, 1, 1], uv: [0, 0], uv1: [0, 0], iB: [0, 0, 0, 1], card: [0, 0, 0, 0] }; return m;
@@ -138,7 +148,7 @@ export function rockMat({ moss = 1, layer = 1, fade = true, ...o } = {}) {
         float cr=mix(g1.a,g2.a,smoothstep(.55,.8,rA.y)),ly=sin(vRw.y*5.2+nz.r*7.+rU.x*.5); diffuseColor.rgb*=.74+cr*.46+smoothstep(.55,.95,ly)*.12*${layer.toFixed(2)}-smoothstep(-.5,-.95,ly)*.16*${layer.toFixed(2)};
         float ms=smoothstep(.52,.78,rN.y+(nz.g-.5)*.9+(g2.r-.5)*.25)*uMoss*smoothstep(.9,2.,vRw.y); diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.10,.26,.05),vec3(.33,.55,.09),g2.r*1.1),ms*.92);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.92,1.),smoothstep(uSnowY-1.,uSnowY+4.,vRw.y)*smoothstep(.25,.6,rN.y)); diffuseColor.rgb*=1.-uWet*.3;`);
-    if (!o.noCloud) s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );directLight.color*=cloudSh(vRw.xz);'));
+    if (!o.noCloud) s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', sunBy('cloudSh(vRw.xz)'));
   });
 }
 // Кристалл: светится изнутри, грани переливаются, пульсирует волной

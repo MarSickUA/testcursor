@@ -1,7 +1,7 @@
 // Рельеф острова: сетка высот, раскраска, текстуры для воды и травы. Один класс на все острова
 import { THREE, U, G, clamp, smooth } from './core.js';
 import { noiseTex, groundTex } from './nature-tex.js';
-import { G_CLOUD, G_RAIN, initNatureTex } from './nature-mat.js';
+import { G_CLOUD, G_RAIN, initNatureTex, sunBy } from './nature-mat.js';
 
 const wait = () => new Promise(r => setTimeout(r));
 export { noiseTex };
@@ -61,19 +61,23 @@ export class Terrain {
     for (let k = 0; k < A.length; k++) hd[k * 4 + 2] = THREE.DataUtils.toHalfFloat(A[k]); this.hTex.needsUpdate = true;
   }
   material() {
+    // Строки #include остаются на месте, а position ниже значит точку рельефа: локации дописывают сюда своё (лава Пепельного острова)
     initNatureTex(); const m = new THREE.MeshLambertMaterial(), to = m.to = new THREE.Vector4(0, 0, this.n, this.st), own = { uHt: { value: this.hTex }, uTo: { value: to }, uMap: { value: this.map }, uW: { value: this.wmap }, uGr: { value: groundTex() }, uDirt: { value: this.dirtC }, uSz: { value: this.size } };
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, U, own);
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
         attribute vec2 edge;uniform sampler2D uHt;uniform vec4 uTo;varying vec3 vW,vNw;varying vec2 vAo;${G_CLOUD}
         float hA(ivec2 p){return texelFetch(uHt,clamp(p,ivec2(0),ivec2(int(uTo.z))),0).r;}`)
-        .replace('#include <beginnormal_vertex>', `ivec2 gi=clamp(ivec2(floor(position.xz+uTo.xy+.5)),ivec2(0),ivec2(int(uTo.z))),ge=ivec2(edge); vec4 h0=texelFetch(uHt,gi,0);
-          vec3 objectNormal=normalize(vec3(hA(gi-ivec2(1,0))-hA(gi+ivec2(1,0)),2.*uTo.w,hA(gi-ivec2(0,1))-hA(gi+ivec2(0,1))));
+        .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+          ivec2 gi=clamp(ivec2(floor(position.xz+uTo.xy+.5)),ivec2(0),ivec2(int(uTo.z))),ge=ivec2(edge); vec4 h0=texelFetch(uHt,gi,0);
+          objectNormal=normalize(vec3(hA(gi-ivec2(1,0))-hA(gi+ivec2(1,0)),2.*uTo.w,hA(gi-ivec2(0,1))-hA(gi+ivec2(0,1))));
           vec3 tp=vec3(float(gi.x)*uTo.w-uTo.z*uTo.w*.5,(ge.x+ge.y)>0?.5*(hA(gi-ge)+hA(gi+ge)):h0.r,float(gi.y)*uTo.w-uTo.z*uTo.w*.5);`)
-        .replace('#include <begin_vertex>', 'vec3 transformed=tp;vW=tp;vNw=objectNormal;vAo=vec2(h0.b,cloudSh(tp.xz));');
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          transformed=tp;vW=tp;vNw=objectNormal;vAo=vec2(h0.b,cloudSh(tp.xz));
+          #define position tp`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
         varying vec3 vW,vNw;varying vec2 vAo;uniform sampler2D uMap,uW,uNz,uGr;uniform vec3 uDirt;uniform float uSz,uTime,uWet;${G_RAIN}`)
-        .replace('#include <map_fragment>', `
+        .replace('#include <map_fragment>', `#include <map_fragment>
         vec2 q=vW.xz,tv=q/uSz+.5; vec3 nn=normalize(vNw); vec4 n1=texture2D(uNz,q*.13),n2=texture2D(uNz,q*.47+.31),g1=texture2D(uGr,q*.3),g2=texture2D(uGr,mat2(.8,.6,-.6,.8)*q*.071);
         vec2 wp=((n1.rg-.5)*1.5+(n2.rg-.5)*.9)/uSz; vec3 c=texture2D(uMap,tv+wp).rgb; vec4 w=texture2D(uW,tv+wp*.8); float gs=smoothstep(.22,.8,g1.r);
         // трава: штрихи, куртины, тёплые кончики
@@ -94,9 +98,10 @@ export class Terrain {
         // блики света на дне
         if(vW.y<.05){ vec2 k1=texture2D(uNz,q*.21+uTime*vec2(.017,.011)).rg,k2=texture2D(uNz,q*.17-uTime*vec2(.013,.019)).ba; float ca=1.-abs(k1.x+k2.x-1.)*3.4,cb=1.-abs(k1.y+k2.y-1.)*3.4; col*=1.+smoothstep(.45,1.,max(ca,cb))*smoothstep(.0,-.35,vW.y)*smoothstep(-5.,-1.2,vW.y)*.75; }
         diffuseColor.rgb=col;`)
-        .replace('#include <emissivemap_fragment>', `if(rain>.02||ws>.02){ vec3 V=normalize(cameraPosition-vW); float pu=rain*smoothstep(.50,.62,n1.r*.5+n1.b*.5+dw*.10-w.b*.3)*smoothstep(.93,.985,nn.y),fr=pow(1.-max(V.y,0.),3.),rr=pu>.05?ripples(q,uTime)*uRain:0.; float k=max(pu,ws*.42);
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          if(rain>.02||ws>.02){ vec3 V=normalize(cameraPosition-vW); float pu=rain*smoothstep(.50,.62,n1.r*.5+n1.b*.5+dw*.10-w.b*.3)*smoothstep(.93,.985,nn.y)*mix(.10,1.,clamp(dw+sa,0.,1.)),fr=pow(1.-max(V.y,0.),3.),rr=pu>.05?ripples(q,uTime)*uRain:0.; float k=max(pu,ws*.42);
           vec3 rf=mix(uFogC*.62,uFogS*.9,pow(max(dot(reflect(-V,vec3(0.,1.,0.)),uSunDir),0.),8.)*.6); diffuseColor.rgb*=1.-pu*.35; totalEmissiveRadiance+=rf*k*(.10+fr*.75)+uFogC*rr*pu*.30; }`)
-        .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );directLight.color*=vAo.y;'));
+        .replace('#include <lights_fragment_begin>', sunBy('vAo.y'));
     }; return m;
   }
 }

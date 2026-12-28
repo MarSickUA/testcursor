@@ -43,7 +43,7 @@ export class Field {
   build() { for (const n of this.list) this.dress(n); this.ready = true; if (!active.includes(this)) active.push(this); onView(cullAll); this.shade(); }
   // Облик узла: свой из LOOKS или геометрия и материал вида, если вид добавила локация
   dress(n) {
-    const own = lookOf(n, this); n.look = own || '@' + n.kind; const L = LOOKS[n.look] ??= (() => { const K = KIND[n.kind], g = kindGeo(n.kind), b = g.boundingSphere || (g.computeBoundingSphere(), g.boundingSphere); return { m: K.m, alien: () => g, sh: (K.cast ?? !!K.r) ? [n.look, 1, 1] : 0, lod: 1e3, d: K.r ? 150 : 55, cy: b.center.y, cr: b.radius + Math.hypot(b.center.x, b.center.z) }; })();
+    const own = lookOf(n, this); n.look = own || '@' + n.kind; const L = LOOKS[n.look] ??= (() => { const K = KIND[n.kind], g = kindGeo(n.kind), b = g.boundingSphere || (g.computeBoundingSphere(), g.boundingSphere); return { m: K.m, alien: () => g, sh: (K.cast ?? !!K.r) ? [n.look, 1, 1] : 0, lod: 1e3, d: K.r ? 150 : 55, cy: b.center.y, cr: b.radius + Math.hypot(b.center.x, b.center.z), veil: [b.center.y - b.radius * .5, b.center.y + b.radius, b.radius * .55] }; })();
     if (!own) { n.vx = n.vy = 1; n.tint = n.vr = 0; n.w = 1; n.seed = n.id * .37 % 1; } this.place(n, L);
   }
   // Украшение: рисуется, но в list не попадает, игра о нём не знает
@@ -66,6 +66,7 @@ export class Field {
   // Что видно: клетки по 16 м от ближних к дальним, потом каждый узел. Тени только от тех, чья тень падает в кадр
   cull(cam) {
     const E = cam.matrixWorld.elements, st = G.sun.target.position, sd = G.sun.position, A = this.last, px = E[12], py = E[13], pz = E[14], q = G.low ? .66 : 1;
+    const a2c = !G.low; for (const k of ['tree', 'herb']) if (mats[k] && mats[k].alphaToCoverage !== a2c) { mats[k].alphaToCoverage = a2c; mats[k].needsUpdate = true; } // без сглаживания (слабое устройство) край листа режется по середине
     if (!this.dec && this.zone.built) { this.dec = true; decorate(this); }
     if (!this.need && Math.abs(px - A[0]) + Math.abs(py - A[1]) + Math.abs(pz - A[2]) < .8 && E[8] * A[3] + E[9] * A[4] + E[10] * A[5] > .9994 && Math.abs(st.x - A[6]) + Math.abs(st.z - A[7]) < 1.5 && A[8] === cam.projectionMatrix.elements[0] * q) return;
     A[0] = px; A[1] = py; A[2] = pz; A[3] = E[8]; A[4] = E[9]; A[5] = E[10]; A[6] = st.x; A[7] = st.z; A[8] = cam.projectionMatrix.elements[0] * q; this.need = false;
@@ -86,9 +87,10 @@ export class Field {
   }
   // Крона между камерой и героем растворяется целиком и плавно, тень и низ ствола остаются
   clearView(dt, x, z) {
-    const c = G.camera.position, y = (G.player?.y ?? 0) + 1, dx = x - c.x, dy = y - c.y, dz = z - c.z, l2 = dx * dx + dy * dy + dz * dz || 1; this.near((x + c.x) / 2, (z + c.z) / 2, Math.sqrt(l2) * .5 + 3.5, n => {
-      const L = n.L; if (L.m !== 'tree' || L.cr < 1.5) return; const s = n.s, r = Math.min(1.75, L.cr * .55) * s, Y = clamp(c.y + dy * .4, n.y + 1.7 * s, n.y + L.cy * 1.35 * s), t = clamp(((n.x - c.x) * dx + (Y - c.y) * dy + (n.z - c.z) * dz) / l2), d = Math.hypot(n.x - c.x - dx * t, Y - c.y - dy * t, n.z - c.z - dz * t), own = Math.hypot(n.x - c.x, Y - c.y, n.z - c.z); n.want = t > .98 ? 1 - smooth(r * .55, r * .8, d) : Math.max(1 - smooth(r + .35, r + 1, d), 1 - smooth(r + 1.6, r + 2.4, own)); if (n.want > .01) this.fades.add(n); });
-    for (const n of this.fades) { n.cut = damp(n.cut, n.want || 0, 9, dt); n.want = 0; if (n.cut < .004) { n.cut = 0; this.fades.delete(n); } else if (n.cut > .985) n.cut = 1; if (n.im && n.alive) { const f = n.im.fx; f.array[n.slot * 4 + 1] = n.cut; f.addUpdateRange(n.slot * 4, 4); f.needsUpdate = true; } }
+    const c = G.camera.position, q = G.player, y = q && dist2(q.x, q.z, x, z) < 3 ? q.y + 1 : this.zone.heightAt(x, z) + 1.5, dx = x - c.x, dy = y - c.y, dz = z - c.z, l2 = dx * dx + dy * dy + dz * dz || 1; this.near((x + c.x) / 2, (z + c.z) / 2, Math.sqrt(l2) * .5 + 3.5, n => {
+      const L = n.L; if (L.m !== 'tree' || L.cr < 1.5) return; const s = n.s * n.vx, X = n.x - c.x, Z = n.z - c.z, t = clamp((X * dx + Z * dz) / (dx * dx + dz * dz || 1)), h = (c.y + dy * t - n.y) / (n.s * n.vy), [lo, hi, R, cone] = L.veil, d = Math.hypot(X - dx * t, Z - dz * t);
+      const r = (cone ? R * clamp(1.08 - (h - lo) / (hi - lo)) : R) * s, own = Math.hypot(X, Z, c.y - clamp(c.y, n.y + lo * n.s, n.y + hi * n.s * n.vy)); n.want = Math.max(t < .985 && h > lo - .5 && h < hi ? 1 - smooth(r + .1, r + .7, d) : 0, 1 - smooth(1.7, 2.6, own - (cone ? .4 : R * .6) * s)); if (n.want > .01) this.fades.add(n); });
+    for (const n of this.fades) { const w = n.want || 0; n.off = w > .45 ? 1 : w < .15 ? 0 : n.off || 0; n.cut = damp(n.cut, n.off, 9, dt); n.want = 0; if (n.cut < .03 && !n.off) { n.cut = 0; this.fades.delete(n); } else if (n.cut > .97) n.cut = 1; if (n.im && n.alive) { const f = n.im.fx; f.array[n.slot * 4 + 1] = n.cut; f.addUpdateRange(n.slot * 4, 4); f.needsUpdate = true; } }
   }
   dirty() { this.need = true; }
   kill(n, clock) { n.alive = false; this.gone[n.id] = clock + (KIND[n.kind].re || 640); felled = n; this.dirty(); if (KIND[n.kind].r) this.shade(); }

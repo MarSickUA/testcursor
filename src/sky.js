@@ -4,7 +4,7 @@ import { cloudTex } from './nature-tex.js';
 import { initNatureTex, OUT } from './nature-mat.js';
 
 // night: 0 день, 1 ночь; sun: где солнце (или луна) на небе; light: сила прямого света 0..1; flash: вспышка молнии (ставит weather.js)
-export const env = { night: 0, sun: U.uSunDir.value, sunColor: new THREE.Color(), skyLight: new THREE.Color(), light: 1, rain: 0, cloud: 0, fog: 0, wet: 0, flash: 0, bow: 0 };
+export const env = { night: 0, sun: U.uSunDir.value, sunColor: new THREE.Color(), skyLight: new THREE.Color(), light: 1, rain: 0, cloud: 0, fog: 0, wet: 0, wind: 1, flash: 0, bow: 0 };
 // Строка: время 0..1, зенит, горизонт, солнце, сила солнца, свет неба, свет от земли, сила рассеянного, цвет дымки у солнца
 export const SKY = {
   isle: [
@@ -35,8 +35,8 @@ export function initSky() {
   const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: u, vertexShader: 'varying vec3 d;void main(){d=position;vec4 q=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=q.xyww;}',
     fragmentShader: `varying vec3 d;uniform vec3 uTop,uSc;uniform float uNi,uTime,uCl,uOv,uMoon,uVis,uFl,uBow;uniform sampler2D uNz,uCt;${FOG}
     // кучевые облака у горизонта: свет по наклону картинки, край против солнца горит
-    vec4 cum(vec4 t,float az,vec3 lit,vec3 shd,float back){ vec2 n=t.rg*2.-1.; float nz=sqrt(max(0.,1.-dot(n,n))),e=max(uSunDir.y,.12); float l=.10+n.x*-sin(az)*.62+n.y*(.62+e*.3)+nz*-cos(az)*.26; float k=smoothstep(-.42,.72,l+(t.b-.62)*1.1);
-      vec3 c=mix(shd,lit,k)*(.86+t.b*.24); c+=lit*pow(1.-nz,2.)*back*1.1; return vec4(c,smoothstep(.25,.75,t.a)); }
+    vec4 cum(vec4 t,float v,float az,vec3 lit,vec3 shd,float back){ float lo=smoothstep(.04,.26,v); vec2 n=t.rg*2.-1.; float nz=sqrt(max(0.,1.-dot(n,n))),e=max(uSunDir.y,.12); float l=.10+n.x*-sin(az)*.62+n.y*(.62+e*.3)+nz*-cos(az)*.26-.9*(1.-lo); float k=smoothstep(-.42,.72,l+(t.b-.62)*1.1);
+      vec3 c=mix(shd,lit,k)*(.86+t.b*.24); c+=lit*pow(1.-nz,2.)*back*1.1*lo; return vec4(c,smoothstep(.25,.75,t.a)*smoothstep(.03,.17,v)); }
     void main(){ vec3 v=normalize(d); float y=v.y,yy=max(y,0.),s=max(dot(v,uSunDir),0.),day=1.-uMoon; vec3 hz=mix(uFogC,uFogS,pow(s,6.)*.65),md=mix(hz,uTop,.5)*1.04;
       vec3 c=mix(mix(hz,md,smoothstep(0.,.20,yy)),uTop,smoothstep(.06,.66,yy)); vec3 gl=uSc*uVis*(pow(s,24.)*.22+pow(s,5.)*.09); c+=gl;
       if(y>-.02){ float cl=0.; vec3 up=vec3(0.,1.,0.),hor=normalize(vec3(uSunDir.x,.0001,uSunDir.z)); float az=atan(v.x,v.z),da=az-atan(uSunDir.x,uSunDir.z),back=pow(s,3.)*uVis;
@@ -49,11 +49,11 @@ export function initSky() {
         if(uNi>.01&&y>.0){ vec2 g=v.xz/(y+.42)*34.,i=floor(g),f=fract(g)-.5; float h=fract(sin(dot(i,vec2(12.98,78.23)))*43758.5); vec2 h2=vec2(fract(h*91.7),fract(h*37.1))-.5; float r=length(f-h2*.7),sz=.035+.09*pow(fract(h*13.3),6.); float st=step(.62,h)*smoothstep(sz,sz*.2,r)*(.55+.45*sin(uTime*(1.2+h*2.5)+h*900.));
           float mw=dot(v,normalize(vec3(.55,.35,-.62))); mw=exp(-mw*mw*22.)*(.4+texture2D(uNz,v.xz*.7+v.y*.4).r); vec3 stc=mix(vec3(1.,.86,.72),vec3(.75,.86,1.),fract(h*7.7)); c+=uNi*(1.-cl)*smoothstep(.0,.22,y)*(stc*st*1.7+vec3(.16,.20,.38)*mw*.55); }
         // солнце или луна
-        if(uMoon<.5) c+=uSc*uVis*(1.-cl*.85)*(smoothstep(.99925,.99955,s)*7.+pow(s,700.)*1.6);
+        if(uMoon<.5) c+=uSc*uVis*(1.-cl*.85)*(smoothstep(.99900,.99955,s)*2.6+pow(s,420.)*.75);
         else { vec3 R=normalize(cross(uSunDir,up)),T=cross(R,uSunDir); vec2 m=vec2(dot(v,R),dot(v,T))/.050; float r=length(m); if(s>0.){ float ds=smoothstep(1.,.95,r); if(r<1.){ vec3 n=vec3(m,sqrt(1.-r*r)); float cr=texture2D(uNz,m*.10+.37).r*.65+texture2D(uNz,m*.27+.1).g*.35,ph=smoothstep(-.25,.45,dot(n,normalize(vec3(-.55,.35,.75)))); vec3 mc=mix(vec3(.62,.72,.95),vec3(1.,.98,.92),smoothstep(.38,.60,cr))*(.16+ph*1.25); c=mix(c,mc*uVis+c*(1.-uVis),ds*(1.-cl*.8)); } c+=vec3(.40,.55,1.)*uVis*(exp(-max(r-1.,0.)*.75)*.22+exp(-max(r-1.,0.)*.16)*.07)*(1.-ds)*(1.-cl*.5); } }
         // два ряда кучевых облаков: дальний мельче и бледнее
         float hv=uCl*(1.-uOv*.75); if(y<.40&&hv>.01){ float U1=az/6.2832; vec2 q1=vec2(U1*17.+uTime*.0012+.13,(y+.004)/.150),q2=vec2(U1*7.+uTime*.0008+.55,(y+.014)/.36); float r1=fract(sin(floor(q1.x)*47.3)*917.),r2=fract(sin(floor(q2.x)*31.7+2.)*533.);
-          vec4 A=cum(texture2D(uCt,q1),da,lit,shd,back),B=cum(texture2D(uCt,q2),da,lit,shd,back); A.a*=step(q1.y,.99)*.85*hv; B.a*=step(q2.y,.99)*hv; float hzf=smoothstep(.0,.10,y); c=mix(c,mix(hz,A.rgb,.40+.40*hzf),A.a); c=mix(c,mix(hz,B.rgb,.50+.48*smoothstep(0.,.12,y)),B.a); }
+          vec4 A=cum(texture2D(uCt,q1),q1.y,da,lit,shd,back),B=cum(texture2D(uCt,q2),q2.y,da,lit,shd,back); A.a*=step(q1.y,.99)*.85*hv; B.a*=step(q2.y,.99)*hv; float hzf=smoothstep(.0,.10,y); c=mix(c,mix(hz,A.rgb,.40+.40*hzf),A.a); c=mix(c,mix(hz,B.rgb,.50+.48*smoothstep(0.,.12,y)),B.a); }
         if(uBow>.01){ float an=degrees(acos(clamp(dot(v,-uSunDir),-1.,1.))),t=(an-39.5)/3.2; if(t>0.&&t<1.) c+=uBow*sin(t*3.1416)*clamp(vec3(1.6-abs(t-.86)*5.,1.4-abs(t-.52)*4.4,1.4-abs(t-.18)*4.6),0.,1.)*.30*smoothstep(-.02,.10,y); }
       } else c=hz+gl*.6;
       c+=uFl*.35; gl_FragColor=vec4(c,1.);${OUT}}` });
@@ -65,16 +65,16 @@ export function updateSky(key, tod, x, y, z, far = 170, outdoor = true) {
   const KF = SKY[key]; let i = 0; while (i < KF.length - 2 && KF[i + 1][0] <= tod) i++; const a = KF[i], b = KF[i + 1], t = clamp((tod - a[0]) / (b[0] - a[0])), L = (o, k) => o.copy(a[k]).lerp(b[k], t), { sun: S } = env;
   env.night = !outdoor ? 1 : tod > .8 ? 1 - smooth(.92, .99, tod) : smooth(.58, .68, tod); let vis = 1, moon = 0, el;
   // солнце и луна ходят по своим дугам; пока одно сменяет другое, прямой свет гаснет, поэтому тени не прыгают
-  if (outdoor) { const T = tod > .95 ? tod - 1 : tod; if (T < .645) { const k = (T + .05) / .695, an = lerp(.02, Math.PI - .02, k); el = Math.sin(an) * 1.12 - .10; S.set(Math.cos(an) * .92, el, .42); vis = smooth(-.10, .02, el); } else { const k = (T - .645) / .305, an = lerp(.35, 2.6, k); moon = 1; S.set(Math.cos(an) * .9, Math.sin(an) * .62 - .04, .55); vis = smooth(0, .07, k) * smooth(1, .93, k); } S.normalize(); } else S.set(.35, .9, .3).normalize();
+  if (outdoor) { const T = tod > .95 ? tod - 1 : tod; if (T < .645) { const k = (T + .05) / .695, an = lerp(.02, Math.PI - .02, k); el = Math.sin(an) * 1.12 - .10; S.set(Math.cos(an) * .92, el, .42); vis = smooth(-.10, .02, el); } else { const k = (T - .645) / .305, an = lerp(.35, 2.6, k); moon = 1; S.set(Math.cos(an) * .85, Math.sin(an) * .27 + .02, .72); vis = smooth(0, .07, k) * smooth(1, .93, k); } S.normalize(); } else S.set(.35, .9, .3).normalize();
   const { cloud: cl, rain, fog: fg, flash } = env, dim = outdoor ? 1 - cl * .86 : 1; L(sun.color, 3); sun.intensity = lerp(a[4], b[4], t) * (outdoor ? smooth(0, .5, vis) : 1) * dim + flash * 2.2; L(hemi.color, 5); L(hemi.groundColor, 6); hemi.intensity = lerp(a[7], b[7], t) * (1 + cl * .12) + (1 - smooth(0, .5, vis)) * .3 + flash * 1.6; if (cl) { gr.setScalar(lum(hemi.color)); hemi.color.lerp(gr, cl * .4); }
   env.sunColor.copy(sun.color); env.skyLight.copy(hemi.color); env.light = clamp(sun.intensity / 2.8, .2, 1);
-  L(u.uTop.value, 1); L(U.uFogC.value, 2); L(U.uFogS.value, 8); if (cl) { const F = U.uFogC.value, l = lum(F); gr.setRGB(l * .80, l * .90, l * 1.02).multiplyScalar(lerp(1, .72, rain)); F.lerp(gr, cl * .85); U.uFogS.value.lerp(F, cl * .9); u.uTop.value.lerp(gr.multiplyScalar(.62), cl * .85); } if (fg) { gr.setScalar(lum(U.uFogC.value) * 1.05); U.uFogC.value.lerp(gr, fg * .55); }
+  L(u.uTop.value, 1); L(U.uFogC.value, 2); L(U.uFogS.value, 8); if (cl) { const F = U.uFogC.value, l = lum(F); gr.setRGB(l * .78, l * .89, l * 1.03).multiplyScalar(lerp(1, .54, rain)); F.lerp(gr, cl * .85); U.uFogS.value.lerp(F, cl * .9); u.uTop.value.lerp(gr.multiplyScalar(lerp(.62, .5, rain)), cl * .85); } if (fg) { const F = U.uFogC.value, l = lum(F); F.lerp(gr.setRGB(l * .97, l * 1.04, l * 1.12), fg * .7); }
   // дальше края локации всё тает в дымке, в туман и дождь видно хуже
-  const R1 = outdoor ? lerp(far * 1.5, 62, fg) * (1 - rain * .28) : far, R0 = outdoor ? lerp(far * .30, 5, fg) : far * .28; U.uFogR.value.set(R0, R1); U.uFogH.value.set(lerp(.0048, .032, fg) + rain * .004, 0, lerp(.13, .07, fg), lerp(.34, .90, fg));
+  const R1 = outdoor ? lerp(far * 1.5, 62, fg) * (1 - rain * .28) : far, R0 = outdoor ? lerp(far * .30, 11, fg) : far * .28; U.uFogR.value.set(R0, R1); U.uFogH.value.set(lerp(.0048, .017, fg) + rain * .003, 0, lerp(.13, .10, fg), lerp(.34, .90, fg));
   u.uSc.value.copy(sun.color).multiplyScalar(clamp(lerp(a[4], b[4], t) / 2.8, .2, 1)); u.uNi.value = outdoor ? env.night : 0; u.uCl.value = outdoor ? 1 : 0; u.uOv.value = cl; u.uMoon.value = moon; u.uVis.value = vis * (1 - cl * .9); u.uFl.value = flash; u.uBow.value = env.bow * vis * (1 - moon);
   U.uRim.value.copy(sun.color).lerp(hemi.color, .4).multiplyScalar(.35 + env.light * .55); U.uCs.value.z = outdoor ? lerp(.46, .15, env.night) * (1 - cl) : 0; U.uCs.value.w = .5; U.uSnowY.value = key === 'isle' ? 11 : 1e4;
   // тень: коробка сдвинута туда, куда смотрит камера, и встаёт ровно по точкам карты теней, поэтому края не дрожат
-  lt.set(S.x, 0, S.z).normalize(); const e = Math.max(.32, S.y), h = Math.sqrt(1 - e * e); lt.set(lt.x * h, e, lt.z * h); if (!outdoor) lt.copy(S); rt.crossVectors(Y, lt).normalize(); up.crossVectors(lt, rt);
-  const yaw = G.cam.yaw, f = outdoor && !G.title ? 13 : 0, tx = BOX * 2 / sun.shadow.mapSize.x; c0.set(x - Math.sin(yaw) * f, y, z - Math.cos(yaw) * f); const p = c0.dot(rt), q = c0.dot(up); c0.addScaledVector(rt, Math.round(p / tx) * tx - p).addScaledVector(up, Math.round(q / tx) * tx - q); sun.shadow.radius = G.low ? .5 : 1;
+  lt.set(S.x, 0, S.z).normalize(); const e = moon ? .52 : Math.max(.32, S.y), h = Math.sqrt(1 - e * e); lt.set(lt.x * h, e, lt.z * h); if (!outdoor) lt.copy(S); rt.crossVectors(Y, lt).normalize(); up.crossVectors(lt, rt);
+  const f = outdoor ? 13 : 0, tx = BOX * 2 / sun.shadow.mapSize.x; c0.set(0, 0, -1).applyQuaternion(G.camera.quaternion); c0.y = 0; c0.normalize().multiplyScalar(f); c0.x += x; c0.y = y; c0.z += z; const p = c0.dot(rt), q = c0.dot(up); c0.addScaledVector(rt, Math.round(p / tx) * tx - p).addScaledVector(up, Math.round(q / tx) * tx - q); sun.shadow.radius = G.low ? .5 : 1;
   sun.target.position.copy(c0); sun.position.copy(lt).multiplyScalar(70).add(c0); sky.scale.setScalar(G.camera.far * .05); sky.position.copy(G.camera.position);
 }
