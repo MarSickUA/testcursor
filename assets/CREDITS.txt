@@ -4,7 +4,7 @@ https://creativecommons.org/publicdomain/zero/1.0/
 
 Kay Lousberg, KayKit (www.kaylousberg.com)
   Adventurers, Skeletons, Character Animations, Fantasy Weapons Bits, Medieval Hexagon Pack,
-  Dungeon Pack, Resource Bits, Mixed Bag 1, Halloween Bits
+  Dungeon Pack, Resource Bits, Halloween Bits
   файлы: hero/, mob/, anim.glb, anim-large.glb, weapons.glb, items.glb, town.glb, dungeon.glb, grave.glb
 
 Quaternius (quaternius.com)
