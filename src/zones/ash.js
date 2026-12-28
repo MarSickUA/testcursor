@@ -10,6 +10,7 @@ import { S } from '../data.js';
 import { mobs, spawnMob, boss, count } from '../mobs.js';
 import { builds } from '../builds.js';
 import { spark } from '../fx.js';
+import { pet } from '../pet.js';
 import { sfx } from '../audio.js';
 import { SIZE, HALF, V, RING, POOL, FORT, ALTAR, CAMP, GEY, GLASS, NEST, ROADS } from './ash-map.js';
 import { lavaD, lavaL, maskTex, ashGround, makeLava, makeSmoke, makeGlow, setCalm } from './ash-lava.js';
@@ -38,13 +39,13 @@ function rawH(x, z) {
   const r = dist2(x, z, V.x, V.z); if (r < 16.6) h = lerp(h, V.h + (noise(x * .4, z * .4) - .5) * .16, smooth(16.6, 15.6, r)); return h;
 }
 const C = h => { const c = new THREE.Color(h).convertLinearToSRGB(); return [c.r * 255, c.g * 255, c.b * 255]; }, mix = (a, b, t) => { if (t > 0) { a[0] += (b[0] - a[0]) * t; a[1] += (b[1] - a[1]) * t; a[2] += (b[2] - a[2]) * t; } };
-const c = { bed: C('#5a6a78'), wet: C('#34333f'), sand: C('#514c59'), ash: C('#8b8486'), ash2: C('#bdb4b2'), soil: C('#6f5d5a'), bas: C('#655f6a'), bas2: C('#47434f'), red: C('#7d5450'), path: C('#b3a59a'), sul: C('#c9b45e'), glass: C('#453d5c'), burnt: C('#38323b'), floor: C('#736c74') };
+const c = { bed: C('#5a6a78'), wet: C('#34333f'), sand: C('#514c59'), ash: C('#8b8486'), ash2: C('#bdb4b2'), soil: C('#6f5d5a'), bas: C('#655f6a'), bas2: C('#47434f'), red: C('#7d5450'), path: C('#a39791'), sul: C('#c9b45e'), glass: C('#453d5c'), burnt: C('#38323b'), floor: C('#736c74') };
 function paint(o, x, z, h, sl) {
   const col = o.c, w = noise(x * .45 + 70, z * .45 + 70) - .5, w2 = fbm(x * .06 + 5, z * .06 + 5, 3), ld = lavaD(x, z), r = dist2(x, z, V.x, V.z), pd = pathD(x, z); col[0] = c.bed[0]; col[1] = c.bed[1]; col[2] = c.bed[2]; if (h < -3) return;
   mix(col, c.wet, smooth(-2, -.3, h)); const sand = smooth(.05, .5, h + w * .3); mix(col, c.sand, sand); o.sand = sand; const land = smooth(1.5, 2.3, h + w * 1.2 + (w2 - .5) * 2);
   if (land) {
     const g = [...c.ash]; mix(g, c.soil, smooth(.5, .66, w2 + w * .12) * .8); mix(g, c.ash2, smooth(.47, .3, w2 + w * .1) * .85); mix(g, c.burnt, burnt(x, z) * .45); mix(g, c.sul, smooth(17, 6, dist2(x, z, GEY.x, GEY.z)) * smooth(.45, .7, noise(x * .3 + 3, z * .3 + 9)) * .75); mix(g, c.glass, smooth(17, 9, dist2(x, z, GLASS.x, GLASS.z) + w * 6) * .85);
-    const vol = smooth(68, 46, r + w * 6), st = noise(h * .9 + w2 * 5, r * .05); mix(g, st > .5 ? c.bas : c.red, vol * (.55 + Math.abs(st - .5))); mix(col, g, land); o.sand *= 1 - land; o.dirt = land * .5;
+    const vol = smooth(68, 46, r + w * 6), st = noise(h * .9 + w2 * 5, r * .05); mix(g, st > .5 ? c.bas : c.red, vol * (.55 + Math.abs(st - .5))); mix(col, g, land); o.sand *= 1 - land;
     const rk = Math.max(smooth(.55, .85, sl + w * .25), 0); mix(col, w > .04 ? c.bas : c.bas2, rk * .9); o.rock = rk;
   }
   if (r < 17) { mix(col, c.floor, smooth(17, 15.5, r)); mix(col, c.burnt, smooth(.42, .7, fbm(x * .14 + 40, z * .14, 3) + smooth(9, 16, r) * .18) * .7); mix(col, c.ash2, smooth(5.5, 3, r + w * 3) * .4); }
@@ -55,7 +56,7 @@ const burnt = (x, z) => smooth(.47, .57, fbm(x * .03 + 210, z * .03 + 12, 3) + (
 // Маски земли: светящиеся и сухие трещины
 function cracks(o, x, z, ld) {
   const r = dist2(x, z, V.x, V.z), n = noise(x * .13 + 60, z * .13 + 20), pd = pathD(x, z), near = smooth(6, .5, ld) * smooth(.35, .75, n + .12), cone = smooth(56, 40, r) * smooth(24, 34, r) * smooth(.62, .8, noise(x * .09 + 3, z * .09 + 77));
-  o[0] = Math.max(near * .85, cone * .8, r < 16.5 ? smooth(10.5, 16, r) * .55 : 0, smooth(16, 7, dist2(x, z, GEY.x, GEY.z)) * smooth(.6, .75, n) * .5, smooth(12, 4, dist2(x, z, GLASS.x, GLASS.z)) * smooth(.5, .7, n) * .6, smooth(.74, .86, n) * .7) * smooth(1, 2.6, pd + (r < 18 ? 5 : 0)); o[1] = Math.max(r < 17 ? 1 : 0, smooth(.4, .62, fbm(x * .05 + 11, z * .05 + 50, 2)) * .9, smooth(5, 1, ld)) * smooth(1.2, 2.4, pd + (r < 18 ? 5 : 0)); o[2] = 0;
+  o[0] = Math.max(near * .85, cone * .8, r < 16.5 ? smooth(10.5, 16, r) * .55 : 0, smooth(16, 7, dist2(x, z, GEY.x, GEY.z)) * smooth(.6, .75, n) * .5, smooth(12, 4, dist2(x, z, GLASS.x, GLASS.z)) * smooth(.5, .7, n) * .6, smooth(.74, .86, n) * .7) * smooth(1, 2.6, pd + (r < 18 ? 5 : 0)); o[1] = Math.max(r < 17 ? 1 : 0, smooth(.27, .5, fbm(x * .05 + 11, z * .05 + 50, 2)) * .95, smooth(5, 1, ld)) * smooth(1.2, 2.4, pd + (r < 18 ? 5 : 0)); o[2] = 0;
 }
 
 // ---------- палитра: багровое марево днём, угли в темноте ночью. calm: небо после победы
@@ -91,14 +92,14 @@ export const ash = defZone({
     await Promise.all([need('town', 'dungeon', 'grave', 'items'), needRig('minion', 'skelrogue', 'skelwar', 'bonegolem', 'bat', 'wyvern')]); progress(.15); const wait = () => new Promise(r => setTimeout(r));
     for (const R of ROADS) { for (const q of R) q[2] ??= Math.max(1.2, land(q[0], q[1])); for (let i = 0; i < R.length - 1; i++) { const [ax, az, ah] = R[i], [bx, bz, bh] = R[i + 1], dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz; for (let z = Math.floor(Math.min(az, bz) - 9); z <= Math.max(az, bz) + 9; z++) for (let x = Math.floor(Math.min(ax, bx) - 9); x <= Math.max(ax, bx) + 9; x++) { if (Math.abs(x) > HALF || Math.abs(z) > HALF) continue; const t = clamp(((x - ax) * dx + (z - az) * dz) / l2), d = dist2(x, z, ax + dx * t, az + dz * t), k = (z + HALF) * PN + x + HALF; if (d < PD[k]) { PD[k] = d; PH[k] = lerp(ah, bh, t); } } } }
     T = this.terrain = new Terrain({ size: SIZE, height: rawH, paint, mask: () => 0 }); await T.build(this.group, v => progress(.15 + v * .6)); this.map = { size: SIZE, px: T.px, ts: T.ts }; maskTex(cracks); ashGround(T.mat); await wait();
-    makeLava(this.group); glow = makeGlow(this.group, V.x, V.h + 15, V.z, [46, 27]); const L = buildPlaces(this, T, deck, clear); progress(.86); await wait(); F = this.field = new Field(this); this.scatter(); F.build();
+    makeLava(this.group); glow = makeGlow(this.group, V.x, V.h + 15, V.z, [46, 27]); glow.material.uniforms.k.value = .3; const L = buildPlaces(this, T, deck, clear); progress(.86); await wait(); F = this.field = new Field(this); this.scatter(); F.build();
     smoke = makeSmoke(this.group, [{ x: V.x, y: V.h + 16, z: V.z - 4, sp: 22, s0: 11, s1: 34, up: 92, life: 34, a: .72, dx: 46, dz: -14, c: '#6d5a5e', g: 1, n: 26, far: 1 }, ...L]); progress(1);
   },
   // Ресурсы: лес, базальт, обсидиан на стеклянном поле и склонах, угли у лавы
   scatter() {
     const r = rng(4242), CELL = 4.6, add = (k, x, z, s) => F.add(k, x, z, s, r() * 6.28);
     for (let gz = -HALF; gz < HALF; gz += CELL) for (let gx = -HALF; gx < HALF; gx += CELL) {
-      const x = gx + r() * CELL * .85, z = gz + r() * CELL * .85, h = T.heightAt(x, z), q = r(), s = .8 + r() * .45, ld = lavaD(x, z), rv = dist2(x, z, V.x, V.z), pd = pathD(x, z); if (h < .5 || T.slopeAt(x, z) > .75 || pd < 2.5 || ld < 1.6 || rv < 27 || clear.some(o => dist2(x, z, o[0], o[1]) < o[2] + .9) || dist2(x, z, FORT.x, FORT.z) < 15 || dist2(x, z, NEST.x, NEST.z) < 9) continue;
+      const x = gx + r() * CELL * .85, z = gz + r() * CELL * .85, h = T.heightAt(x, z), q = r(), s = .8 + r() * .45, ld = lavaD(x, z), rv = dist2(x, z, V.x, V.z), pd = pathD(x, z); if (h < .5 || T.slopeAt(x, z) > (rv < 60 ? .6 : .75) || rv < 48 && h > 15 || pd < 2.5 || ld < 1.6 || rv < 27 || clear.some(o => dist2(x, z, o[0], o[1]) < o[2] + .9) || dist2(x, z, FORT.x, FORT.z) < 15 || dist2(x, z, NEST.x, NEST.z) < 9) continue;
       const gl = dist2(x, z, GLASS.x, GLASS.z), ge = dist2(x, z, GEY.x, GEY.z);
       if (gl < 13) { if (q < .3) add('obsidian', x, z, s); else if (q < .4) add('basalt', x, z, s * .8); else if (q < .55) add('cinderdeco', x, z, s); continue; }
       if (ge < 15) { if (q < .1) add('basalt', x, z, s * .7); else if (q < .3) add('ashreed', x, z, s); else if (q < .4) add('cinderdeco', x, z, s); continue; }
@@ -107,6 +108,8 @@ export const ash = defZone({
       const b = burnt(x, z); if (b > .35) { if (q < .4 * b) add(r() < .62 ? 'char' : 'charb', x, z, s * 1.05); else if (q < .47) add('ashreed', x, z, s); else if (q < .53) add('fireflower', x, z, s); else if (q < .57) add('basalt', x, z, s * .7); else if (q < .72) add('cinderdeco', x, z, s); }
       else { if (q < .035) add(r() < .5 ? 'char' : 'charb', x, z, s); else if (q < .075) add('basalt', x, z, s); else if (q < .09) add('obsidian', x, z, s * .8); else if (q < .15) add('ashreed', x, z, s); else if (q < .19) add('fireflower', x, z, s); else if (q < .4) add('cinderdeco', x, z, s); }
     }
+    // у дороги к кратеру и алтарю руда стоит через каждые два десятка метров: за проход хватает на клинок и доспех
+    let run = 8, odd = 0; for (const R of [ROADS[0], ROADS[4], ROADS[3]]) for (let i = 1; i < R.length; i++) { const [x0, z0] = R[i - 1], [x1, z1] = R[i], L = Math.hypot(x1 - x0, z1 - z0); for (let q = 0; q < L; q++) if (++run > 21) for (let k = 0; k < 10; k++) { const a = r() * 6.28, e = 4 + r() * 4, x = lerp(x0, x1, q / L) + Math.cos(a) * e, z = lerp(z0, z1, q / L) + Math.sin(a) * e; let ok = T.heightAt(x, z) > .8 && T.slopeAt(x, z) < .6 && pathD(x, z) > 2.8 && lavaD(x, z) > 2 && dist2(x, z, V.x, V.z) > 26 && !clear.some(o => dist2(x, z, o[0], o[1]) < o[2] + 1.2); if (ok) F.near(x, z, 2.6, n => { if (dist2(n.x, n.z, x, z) < 2.6) ok = false; }); if (ok) { add(odd++ % 2 ? 'obsidian' : 'emberore', x, z, .9 + r() * .2); run = 0; break; } } }
   },
   interact(p) { const q = placesInteract(p); if (q) return q; const [x, z] = this.places.exit; if (dist2(p.x, p.z, x, z) < 3 && !boss()) return { t: 'Вернуться на остров маяка', f: () => G.travel('isle', 'boat') }; },
   marks: () => [{ x: FORT.x, z: FORT.z, c: S.flags.ashfort ? '#9a8a86' : '#ffb04a', r: 5 }, { x: ALTAR.x, z: ALTAR.z, c: '#ffe45a', r: 5 }, { x: V.x, z: V.z, c: S.flags.dragon ? '#9be8ff' : '#ff4a2a', r: 6 }],
@@ -121,11 +124,12 @@ export const ash = defZone({
     const p = G.player, u = smoke.userData.u, inV = dist2(p.x, p.z, V.x, V.z) < 27; u.uL.value.copy(env.skyLight).multiplyScalar(.55 + env.light * .4).lerp(env.sunColor, .3); u.uK.value = damp(u.uK.value, inV ? .16 : 1, 1.5, dt); glow.material.uniforms.k.value = damp(glow.material.uniforms.k.value, (inV ? .06 : 1) * (.55 + env.night * .35) * (1 - calm * .8), 2, dt);
     if (S.flags.dragon && calm < 1) { calm = Math.min(1, calm + dt / 7); setSky(smooth(0, 1, calm)); setCalm(calm); } updateFire(dt); updatePlaces(this, dt, time, calm); dragonTick(dt); if (!p.dead) this.hazard(p, dt); this.guards(p);
     for (const m of mobs) if (m.hp > 0 && m.alt < 1 && m.k !== 'magma') { const d = lavaD(m.x, m.z); if (d < .5 && this.heightAt(m.x, m.z) < lavaL(m.x, m.z) + .6) { const [gx, gz] = grad(m.x, m.z); m.x += gx * (.6 - d) * Math.min(1, dt * 12); m.z += gz * (.6 - d) * Math.min(1, dt * 12); } }
+    if (S.pet && lavaD(pet.x, pet.z) < 0) { const l = lavaL(pet.x, pet.z); if (this.heightAt(pet.x, pet.z) < l + .3) { pet.y = Math.max(pet.y, l + .7); if (dist2(pet.x, pet.z, p.x, p.z) > .9) { const k = Math.min(1, dt * 5); pet.x += (p.x - pet.x) * k; pet.z += (p.z - pet.z) * k; } flames(dt, 14, k => flame(pet.x, l + .1, pet.z, rand(-1, 1), 1, rand(-1, 1), .15, .45 * k, .4)); } } // волчонок перескакивает лаву к герою
     const x = p.x + rand(-12, 12), z = p.z + rand(-12, 12), d = lavaD(x, z); if (d < 0 && Math.random() < dt * 26) { const y = lavaL(x, z); Math.random() < .3 ? flame(x, y, z, 0, .8, 0, .2, .8, .7) : spark(x, y + .1, z, '#ff9a3a', { up: 1.9, v: .7, s: .17, l: 1.5 }); } if ((lavaS -= dt) < 0 && lavaD(p.x, p.z) < 5) { lavaS = rand(1.6, 3.4); sfx.lava(); }
   },
   // Лава жжёт и отбрасывает к берегу; по отвесным склонам герой съезжает, поэтому наверх ведёт тропа
   hazard(p, dt) {
-    const d = lavaD(p.x, p.z); if (d < -.25 && p.y < lavaL(p.x, p.z) + .3) { hotT += dt; flames(dt, 30, k => flame(p.x + rand(-.3, .3), p.y + rand(.3, .9), p.z + rand(-.3, .3), 0, 1.2, 0, .2, .6 * k, .5)); if (hotT > .17 && !p.rolling && (burnT -= dt) <= 0) { burnT = .6; const [gx, gz] = grad(p.x, p.z); G.hurt(15, p.x - gx, p.z - gz); p.kx += gx * 5; p.kz += gz * 5; sfx.fire(); } } else { hotT = Math.max(0, hotT - dt * 2); burnT = Math.max(0, burnT - dt); }
+    const d = lavaD(p.x, p.z); if (d < -.25 && p.y < lavaL(p.x, p.z) + .3) { hotT += dt; flames(dt, 30, k => flame(p.x + rand(-.3, .3), p.y + rand(.3, .9), p.z + rand(-.3, .3), 0, 1.2, 0, .2, .6 * k, .5)); if (hotT > .24 && !p.rolling && (burnT -= dt) <= 0) { burnT = .6; const [gx, gz] = grad(p.x, p.z); G.hurt(15, p.x - gx, p.z - gz); p.kx += gx * 5; p.kz += gz * 5; sfx.fire(); } } else { hotT = Math.max(0, hotT - dt * 2); burnT = Math.max(0, burnT - dt); }
     const e = .7, h = T.heightAt(p.x, p.z), hx = (T.heightAt(p.x + e, p.z) - T.heightAt(p.x - e, p.z)) / (2 * e), hz = (T.heightAt(p.x, p.z + e) - T.heightAt(p.x, p.z - e)) / (2 * e), s = Math.hypot(hx, hz); if (s > 1.05 && d > .6 && this.heightAt(p.x, p.z) < h + .1) { const k = 7.4 * smooth(1.05, 1.5, s) * dt; p.x -= hx / s * k; p.z -= hz / s * k; if (Math.random() < dt * 14) spark(p.x, p.y + .1, p.z, '#8a7f86', { n: 1, v: 1, up: .6, s: .3, l: .5 }); }
   },
   guards(p) { if (G.noSpawn || boss()) return; for (const g of POSTS) { if (g.m && !mobs.includes(g.m)) { if (g.m.hp <= 0) g.dead = 1; g.m = null; } if (g.m || g.dead || g.flag && S.flags[g.flag]) continue; const d = dist2(p.x, p.z, g.x, g.z); if (g.rise ? d < g.r : d < 44 && d > 14 || d < 14 && !g.seen) { g.seen = 1; g.m = spawnMob(g.k, g.x, g.z, { home: [g.x, g.z], far: 62, elite: !!g.elite, rot: g.rot ?? rand(6), ...(g.rise ? { rise: true } : { sleep: g.r }) }); } else if (d > 60) g.seen = 0; } },

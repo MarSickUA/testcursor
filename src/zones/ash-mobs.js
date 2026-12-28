@@ -29,10 +29,10 @@ let cG, cH; defMob('cinder', {
 });
 
 // ---------- пепельные скелеты: тёмные кости, жар в трещинах
-const ash = (base, o) => { const B = MOBS[base]; defMob(o.k, { ...B, res: { fire: .3 }, weak: { ice: 1.4 }, fx: '#c8b8ae', look: { tint: '#7d7076', emissive: '#260802', glowColor: '#ff7a1a', rim: 1.5, dis: '#ff6a1a' }, init(m) { veins(m.R.m, .42, .15, m.elite ? 1.8 : 1.1); }, ...o }); };
-ash('minion', { k: 'ashling', n: 'Пепельный скелет', hp: 72, dmg: 17, spd: 3.7, xp: 28, loot: [['bone', 0, 2], ['coin', 1, 3], ['ember', 0, 1]] });
-ash('skelrogue', { k: 'ashrogue', n: 'Пепельный лазутчик', hp: 80, dmg: 18, spd: 5.2, xp: 36, loot: [['bone', 0, 2], ['coin', 1, 4], ['obsidian', 0, 1]] });
-ash('skelwar', { k: 'ashwar', n: 'Пепельный воин', hp: 116, dmg: 22, spd: 3.3, xp: 48, loot: [['bone', 1, 2], ['coin', 2, 5], ['obsidian', 0, 1], ['ingot', 0, 1]] });
+const ash = (base, id, o) => { const B = MOBS[base]; defMob(id, { ...B, res: { fire: .3 }, weak: { ice: 1.4 }, fx: '#c8b8ae', look: { tint: '#7d7076', emissive: '#260802', glowColor: '#ff7a1a', rim: 1.5, dis: '#ff6a1a' }, init(m) { veins(m.R.m, .42, .15, m.elite ? 1.8 : 1.1); }, ...o }); };
+ash('minion', 'ashling', { n: 'Пепельный скелет', hp: 72, dmg: 17, spd: 3.7, xp: 28, loot: [['bone', 0, 2], ['coin', 1, 3], ['ember', 0, 1]] });
+ash('skelrogue', 'ashrogue', { n: 'Пепельный лазутчик', hp: 80, dmg: 18, spd: 5.2, xp: 36, loot: [['bone', 0, 2], ['coin', 1, 4], ['obsidian', 0, 1]] });
+ash('skelwar', 'ashwar', { n: 'Пепельный воин', hp: 116, dmg: 22, spd: 3.3, xp: 48, loot: [['bone', 1, 2], ['coin', 2, 5], ['obsidian', 0, 1], ['ingot', 0, 1]] });
 defMob('firebat', { ...MOBS.bat, n: 'Огнекрыл', k: .74, hp: 52, dmg: 16, spd: 5.8, alt: 1.8, see: 16, xp: 22, fx: '#ff7a3a', res: { fire: .3 }, weak: { ice: 1.5 }, look: { tint: new THREE.Color(5, 1.7, 1.1), emissive: '#300a04', dis: '#ff6a1a', rim: 2 }, init(m) { veins(m.R.m, .5, .13, 1.2); }, loot: [['ember', 0, 1]] });
 
 // ---------- кованый страж: мини-босс форта. Удар перед собой, круговой размах, дорожка огня, залп углей
