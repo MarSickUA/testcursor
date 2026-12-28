@@ -37,7 +37,7 @@ const apple = /iP(hone|ad|od)|Mac/.test(navigator.userAgent); // у Apple бра
 G.low = opt.quality === 'low' || (opt.quality === 'auto' && !apple && (navigator.hardwareConcurrency || 8) <= 4);
 
 // ---------- размер и качество
-const maxRatio = () => Math.min(devicePixelRatio, opt.quality === 'high' ? 2 : G.low ? 1.1 : 1.6);
+const maxRatio = () => Math.min(devicePixelRatio, opt.quality === 'high' ? 2 : G.low ? 1.3 : 1.6);
 G.applyQuality = keep => { if (opt.quality !== 'auto') G.low = opt.quality === 'low'; ratio = keep || maxRatio(); const s = G.low ? 1024 : 2048; if (G.sun.shadow.mapSize.x !== s) { G.sun.shadow.mapSize.set(s, s); G.sun.shadow.map?.dispose(); G.sun.shadow.map = null; } grassAmount(G.low ? .4 : 1); resize(); };
 function resize() { const w = innerWidth, h = innerHeight; R.setPixelRatio(ratio); R.setSize(w, h, false); G.camera.aspect = w / h; G.camera.fov = w < h ? 60 : 46; G.camera.updateProjectionMatrix(); R.getDrawingBufferSize(U.uRes.value); }
 addEventListener('resize', resize);
