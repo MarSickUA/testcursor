@@ -46,9 +46,9 @@ export class Rig {
     const W = f => Math.min(40, f / (1.0001 - f)), o = this.over;
     if (o) { if (!o.loop && !o.stop && !o.hold && o.a.time >= o.end - o.out * o.speed) o.stop = true; if (o.hold && o.a.time >= o.end) { o.a.time = o.end; o.a.setEffectiveTimeScale(0); } o.f = clamp(o.f + (o.stop ? -dt / Math.max(.001, o.out) : dt / Math.max(.001, o.fade))); o.a.setEffectiveWeight(W(o.f)); if (!o.fired && (o.a.time >= o.end - .02 || o.stop)) { o.fired = true; o.done?.(); } if (o.stop && o.f <= 0) { o.a.stop(); if (this.over === o) this.over = null; } }
     const d = this.fading; if (d) { d.f -= dt / d.out; if (d.f <= 0) { d.a.stop(); this.fading = null; } else d.a.setEffectiveWeight(W(Math.min(d.f, .92))); }
-    this.mix.update(dt); if (this.flash > 0) { this.flash -= dt; this.m.emissive.copy(this.fc); this.m.emissiveIntensity = .9; } else { this.m.emissive.copy(this.baseEm); this.m.emissiveIntensity = 1; }
+    this.mix.update(dt); if (this.flash > 0) { this.flash -= dt; this.m.emissive.copy(this.fc); this.m.emissiveIntensity = (this.fk ?? .55) * clamp(this.flash / .05); } else { this.m.emissive.copy(this.baseEm); this.m.emissiveIntensity = 1; }
   }
-  hit(color = '#fff', t = .1) { this.fc.set(color); this.flash = t; }
+  hit(color = '#fff', t = .1, k = .55) { this.fc.set(color); this.flash = t; this.fk = k; } // k: яркость вспышки, у боссов слабее, иначе они всё время белые
   // Предмет в руку: 'r' или 'l'. o: имя из набора weapons/items или готовый Object3D; null = убрать
   hold(side, o, { pos, rot, scale = 1, m } = {}) {
     const b = this.bones['handslot' + side]; if (!b) return null; const old = this['_' + side]; if (old) b.remove(old); this['_' + side] = null; if (!o) return null; const x = typeof o === 'string' ? new THREE.Mesh(prop(o), m || propMat()) : o; x.traverse(q => { if (q.isMesh) q.castShadow = true; }); x.scale.setScalar(this.unit * scale); if (pos) x.position.set(pos[0] * this.unit, pos[1] * this.unit, pos[2] * this.unit); if (rot) x.rotation.set(...rot); b.add(x); return this['_' + side] = x;

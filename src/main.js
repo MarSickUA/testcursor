@@ -1,7 +1,7 @@
 // Точка входа: загрузка, ввод, камера, переходы между локациями, игровой цикл
 import { THREE, G, U, clamp, damp, lerp, rand, dist2, angDiff } from './core.js';
 import { zones, Z, setZone, heightAt, buildZone } from './zone.js';
-import { need, propMat, fadeMat } from './assets.js';
+import { need, propMat, fadeMat, loadTexture } from './assets.js';
 import { needRig } from './rig.js';
 import { initSky, updateSky, env } from './sky.js';
 import { initWater, setWater, updateWater } from './water.js';
@@ -16,7 +16,7 @@ import { loadBuilds, updateBuilds, buildLamps, nearBuild, startPlace, stopPlace,
 import { updateMobs, clearMobs, spawnMob, boss, mobs, MOBS } from './mobs.js';
 import { updateShots, clearShots } from './combat.js';
 import { updateChests } from './props.js';
-import { Player } from './player.js';
+import { Player, heroTex } from './player.js';
 import { ui, icons, opt } from './ui.js';
 import { initAudio, sfx, ambience, setSound, suspend } from './audio.js';
 import { initWeather, updateWeather } from './weather.js';
@@ -137,7 +137,7 @@ G.step = step;
 function persist() { const p = G.player; if (G.title || !p || p.dead || G.busy) return; D.S.pos = [p.x, p.z]; D.S.zone = Z.id; D.save(); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); suspend(document.hidden); last = performance.now(); }); addEventListener('pagehide', persist);
 async function enter() {
-  const S = D.S, p = G.player, first = !S.pos; G.clock = S.clock || 0; p.dead = false; if (S.hp <= 0) S.hp = 50; await needRig(S.hero); if (p.rig.id !== S.hero) p.setHero(S.hero); let z = zones[S.zone] || zones.isle; if (!z.built) { ui.loading(z.name); try { await buildZone(z, v => ui.loading(z.name, v)); } catch (e) { console.error(e); z = zones.isle; } ui.loading(); }
+  const S = D.S, p = G.player, first = !S.pos; G.clock = S.clock || 0; p.dead = false; if (S.hp <= 0) S.hp = 50; await Promise.all([needRig(S.hero), loadTexture(heroTex())]); if (p.rig.id !== S.hero) p.setHero(S.hero); let z = zones[S.zone] || zones.isle; if (!z.built) { ui.loading(z.name); try { await buildZone(z, v => ui.loading(z.name, v)); } catch (e) { console.error(e); z = zones.isle; } ui.loading(); }
   wasNight = S.tod > .61; G.title = false; G.started = true; document.body.classList.remove('title'); arrive(z, first ? 'start' : S.zone === z.id ? [...S.pos, Math.PI] : 'start'); if (first && !dev) intro(LH);
 }
 G.enter = enter;
