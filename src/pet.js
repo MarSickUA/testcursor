@@ -53,5 +53,5 @@ export function petInteract(h) {
 }
 function tame() { const h = G.player; h.rot = Math.atan2(q.x - h.x, q.z - h.z); G.ui.dialog('Волчонок', ['Он остался один. Рычит для порядка, а сам прячет нос в твою ладонь.'], [{ t: 'Взять с собой', f: () => { S.pet = { k: 0, love: 1 }; go('pet'); h.rig.shot('Interact', { speed: 1 }); sfx.level(); sfx.bark?.(); buzz(60); G.ui.title('Волчонок теперь с тобой', 'Растёт, когда вы побеждаете вместе'); G.addXp(30); G.save(); G.ui.refresh(); } }], null, { bye: 'Пока нет' }); }
 // Любая победа рядом с волчонком засчитывается обоим (зовёт mobs.js)
-G.onKill = m => { if (S.pet && m.D.dmg && dist2(q.x, q.z, m.x, m.z) < 16) grow(m.D.boss ? 10 : m.elite ? 2 : 1); };
+export const petKill = m => { if (S.pet && m.D.dmg && dist2(q.x, q.z, m.x, m.z) < 16) grow(m.D.boss ? 10 : m.elite ? 2 : 1); };
 export const pet = q;

@@ -120,7 +120,7 @@ export const cave = defZone({
     }
   },
   drawMap() { const s = N, v = document.createElement('canvas'); v.width = v.height = s; const x = v.getContext('2d'), I = x.createImageData(s, s); for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) { const k = j * NV + i, d = DF[k], w = WF[k] > 0 && d < 0, c = d > .8 ? [18, 20, 34, 255] : d > 0 ? [120, 108, 150, 255] : w ? [46, 170, 182, 255] : [66, 62, 92, 255]; I.data.set(c, (j * s + i) * 4); } x.putImageData(I, 0, 0); this.map = { size: SIZE, canvas: v }; },
-  marks: () => [{ ...ALTAR, c: S.spells.ice ? '#5a6a80' : '#8fe4ff', r: 1 }, { ...LAIR, c: S.flags.queen ? '#5a6a80' : '#ff6a5a', r: 1.4 }],
+  marks: () => [{ ...ALTAR, c: S.spells.ice ? '#5a6a80' : '#8fe4ff', r: 5 }, { ...LAIR, c: S.flags.queen ? '#5a6a80' : '#ff6a5a', r: 6 }],
 
   enter() {
     S.flags.cave = 1; started = false; gate.position.y = -4; gate.col.off = true; helmet.visible = !S.flags.helmet; const put = (k, x, z, o) => spawnMob(k, x, z, { stay: true, ...o });
