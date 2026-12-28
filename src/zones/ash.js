@@ -14,9 +14,9 @@ import { pet } from '../pet.js';
 import { sfx } from '../audio.js';
 import { SIZE, HALF, V, RING, POOL, FORT, ALTAR, CAMP, GEY, GLASS, NEST, ROADS } from './ash-map.js';
 import { lavaD, lavaL, maskTex, ashGround, makeLava, makeSmoke, makeGlow, setCalm } from './ash-lava.js';
-import { flame, flames, updateFire, clearFire } from './ash-fire.js';
+import { flame, flames, updateFire, clearFire, warmFire } from './ash-fire.js';
 import { buildPlaces, placesInteract, updatePlaces, enterPlaces } from './ash-places.js';
-import { dragonTick, flyby, endFly } from '../bosses/wyvern.js';
+import { dragonTick, flyby, endFly, warmDragon } from '../bosses/wyvern.js';
 import './ash-mobs.js';
 
 const PN = SIZE + 1, PD = new Float32Array(PN * PN).fill(9), PH = new Float32Array(PN * PN), pathD = (x, z) => { const u = clamp(x + HALF, 0, PN - 1.001), v = clamp(z + HALF, 0, PN - 1.001), i = u | 0, j = v | 0, fx = u - i, fz = v - j, k = j * PN + i; return (PD[k] * (1 - fx) + PD[k + 1] * fx) * (1 - fz) + (PD[k + PN] * (1 - fx) + PD[k + PN + 1] * fx) * fz; };
@@ -117,11 +117,11 @@ export const ash = defZone({
   dust: p => lavaD(p.x, p.z) < 2 ? '#ff8a3a' : '#b0a4a0',
   enter(at) {
     S.flags.ash = 1; calm = S.flags.dragon ? 1 : 0; setSky(calm); setCalm(calm); enterPlaces(calm); spawnT = 2; burnT = hotT = 0; for (const g of POSTS) g.m = g.dead = null;
-    if (at === 'boat' && !S.flags.ashSeen) { S.flags.ashSeen = 1; G.cine({ x: V.x, z: V.z + 6, y: 23, dist: innerWidth < innerHeight ? 118 : 104, pitch: .09, yaw: .04, t: 4.3 }); flyby(this.group); }
+    if (at === 'boat' && !S.flags.ashSeen) { S.flags.ashSeen = 1; G.cine({ x: V.x, z: V.z + 6, y: 23, dist: innerWidth < innerHeight ? 118 : 104, pitch: .09, yaw: .04, t: 4.3 }); flyby(this.group); } warmUp(this.group);
   },
-  leave() { clearFire(); endFly(); if (G.cam.pitch < .5) G.cam.pitch = .52; G.cam.dist = 10; },
+  leave() { coolDown(); clearFire(); endFly(); if (G.cam.pitch < .5) G.cam.pitch = .52; G.cam.dist = 10; },
   update(dt, time) {
-    const p = G.player, u = smoke.userData.u, inV = dist2(p.x, p.z, V.x, V.z) < 27; u.uL.value.copy(env.skyLight).multiplyScalar(.55 + env.light * .4).lerp(env.sunColor, .3); u.uK.value = damp(u.uK.value, inV ? .16 : 1, 1.5, dt); glow.material.uniforms.k.value = damp(glow.material.uniforms.k.value, (inV ? .06 : 1) * (.55 + env.night * .35) * (1 - calm * .8) * (G.low ? .55 : 1), 2, dt);
+    coolDown(true); const p = G.player, u = smoke.userData.u, inV = dist2(p.x, p.z, V.x, V.z) < 27; u.uL.value.copy(env.skyLight).multiplyScalar(.55 + env.light * .4).lerp(env.sunColor, .3); u.uK.value = damp(u.uK.value, inV ? .16 : 1, 1.5, dt); glow.material.uniforms.k.value = damp(glow.material.uniforms.k.value, (inV ? .06 : 1) * (.55 + env.night * .35) * (1 - calm * .8) * (G.low ? .55 : 1), 2, dt);
     if (S.flags.dragon && calm < 1) { calm = Math.min(1, calm + dt / 7); setSky(smooth(0, 1, calm)); setCalm(calm); } updateFire(dt); updatePlaces(this, dt, time, calm); dragonTick(dt); if (!p.dead) this.hazard(p, dt); this.guards(p);
     for (const m of mobs) if (m.hp > 0 && m.alt < 1 && m.k !== 'magma') { const d = lavaD(m.x, m.z); if (d < .5 && this.heightAt(m.x, m.z) < lavaL(m.x, m.z) + .6) { const [gx, gz] = grad(m.x, m.z); m.x += gx * (.6 - d) * Math.min(1, dt * 12); m.z += gz * (.6 - d) * Math.min(1, dt * 12); } }
     if (S.pet && lavaD(pet.x, pet.z) < 0) { const l = lavaL(pet.x, pet.z); if (this.heightAt(pet.x, pet.z) < l + .3) { pet.y = Math.max(pet.y, l + .7); if (dist2(pet.x, pet.z, p.x, p.z) > .9) { const k = Math.min(1, dt * 5); pet.x += (p.x - pet.x) * k; pet.z += (p.z - pet.z) * k; } flames(dt, 14, k => flame(pet.x, l + .1, pet.z, rand(-1, 1), 1, rand(-1, 1), .15, .45 * k, .4)); } } // волчонок перескакивает лаву к герою
@@ -143,4 +143,8 @@ export const ash = defZone({
     if (put('firebat', 3, 24, 36, (x, z) => dist2(x, z, V.x, V.z) < 74)) spawnT = 8; else if (put('cinder', 2, 24, 36, (x, z, h, d) => d > 3 && dist2(x, z, V.x, V.z) < 82)) spawnT = 9;
   },
 });
+// Первый кадр после приезда рисуется под затемнением. Показываем в нём сразу весь остров, дракона и пустые слои огня: потом ничего не догружается и не собирается посреди боя
+let W0 = -1, wide = [], dolly = null, ready = 0; const frames = () => G.renderer.info.render.frame, mode = () => G.low || G.noPost ? 2 : 1; // у слабого и сильного телефона шейдеры разные
+function warmUp(g) { coolDown(); if (ready === mode()) return; W0 = frames(); warmFire(true); dolly = warmDragon(g); g.traverse(o => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; wide.push(o); } }); }
+function coolDown(drawn) { if (W0 < 0 || drawn && frames() <= W0) return; if (frames() > W0) ready = mode(); W0 = -1; warmFire(false); for (const o of wide) o.frustumCulled = true; wide = []; if (dolly) dolly.visible = false; dolly = null; }
 const grad = (x, z) => { const gx = lavaD(x + .8, z) - lavaD(x - .8, z), gz = lavaD(x, z + .8) - lavaD(x, z - .8), l = Math.hypot(gx, gz) || 1; return [gx / l, gz / l]; };
