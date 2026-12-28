@@ -19,7 +19,7 @@ export const FLY = { idle: 'Flying', walk: ['Flying', 3], run: ['Flying', 5], hi
 const A = (c, i, o) => ({ c, i, ...o });
 
 // hp, dmg, spd: очевидно; r: радиус тела; h: рост; see: с какого расстояния замечает; range: откуда бьёт; wind: замах, с; cd: пауза; lunge: рывок при ударе, м/с
-// proc: своя модель из MOB_MODEL или make(m) → {g: группа, b: тело, m: материал}; anim(m, dt, time, w: замах 0..1, h: удар 0..1): своё движение такой модели
+// proc: своя модель из MOB_MODEL или make(m) → {g: группа, b: тело, m: материал}; anim(m, dt, time, w: замах 0..1, h: удар 0..1): своё движение такой модели; pose(m, dt): довернуть кости rig после клипа
 // ai: ключ из AI или функция (m, d, dt); c: движения; atk: удары; und: нежить; weak/res: множители урона по стихиям; loot: [предмет, от, до]
 export const MOBS = {
   slime: { n: 'Жижа', proc: 'slime', hp: 26, dmg: 9, spd: 2.6, r: .55, h: .9, see: 9, range: 1.5, wind: .5, cd: 1.5, lunge: 7, xp: 9, fx: '#5fe0a0', loot: [['fiber', 1, 2], ['berry', 0, 2]] },
@@ -135,7 +135,7 @@ function animRig(m, dt, d) {
   const R = m.R, c = m.D.c, sp = Math.abs(m.v); m.y = damp(m.y, heightAt(m.x, m.z), 14, dt); m.g.position.set(m.x, m.y + m.alt, m.z); m.g.rotation.y = m.rot; if (m.grow < 1) m.g.scale.setScalar(m.grow); else m.g.scale.setScalar(1);
   if (m.st !== 'sleep' && m.st !== 'rise') { if (sp > .2) { const w = sp > (m.D.runAt || 2.4) ? c.run : c.walk; R.loop(w[0], { speed: clamp(sp / w[1] / Math.max(.7, m.sc) * (m.v < 0 ? -1 : 1), -2.2, 2.4), fade: .16, sync: true }); } else R.loop(m.eat && c.eat && m.st === 'idle' ? c.eat : c.idle, { fade: .22 }); }
   if (m.st === 'wind') { const k = clamp(m.t / m.w); R.fc.set('#ff3a20'); R.flash = 0; R.m.emissive.set('#ff3a20').multiplyScalar(smooth(.3, 1, k) * .5); }
-  const far = d > 34; if (far && (m.sk = !m.sk)) { m.lag = (m.lag || 0) + dt; return; } const e = m.st === 'wind' ? R.m.emissive.clone() : null; R.update((dt + (m.lag || 0)) * (m.frozen > 0 ? .02 : Math.max(.35, m.slow ?? 1))); m.lag = 0; if (e && R.flash <= 0) R.m.emissive.copy(e); if (m.frozen > 0) R.m.emissive.set('#3aa0e0').multiplyScalar(.7); else if (m.stf.ice > 0 && R.flash <= 0) R.m.emissive.set('#2a7ac0').multiplyScalar(.35);
+  const far = d > 34; if (far && (m.sk = !m.sk)) { m.lag = (m.lag || 0) + dt; return; } const e = m.st === 'wind' ? R.m.emissive.clone() : null; R.update((dt + (m.lag || 0)) * (m.frozen > 0 ? .02 : Math.max(.35, m.slow ?? 1))); m.D.pose?.(m, dt); m.lag = 0; if (e && R.flash <= 0) R.m.emissive.copy(e); if (m.frozen > 0) R.m.emissive.set('#3aa0e0').multiplyScalar(.7); else if (m.stf.ice > 0 && R.flash <= 0) R.m.emissive.set('#2a7ac0').multiplyScalar(.35);
 }
 function animProc(m, dt, time) {
   const { M, D } = m, g = M.g; m.y = damp(m.y, heightAt(m.x, m.z), 14, dt); g.position.set(m.x, m.y, m.z); g.rotation.y = m.rot; g.scale.setScalar(m.grow * m.sc); m.ph += dt * (2 + m.v * 2.2); const w = m.st === 'wind' ? clamp(m.t / (m.w || D.wind)) : 0, h = m.st === 'hit' ? Math.sin(clamp(m.t / .3) * Math.PI) : 0;

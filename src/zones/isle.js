@@ -1,6 +1,6 @@
 // Первый остров: рельеф, лес, маяк, руины, кладбище со склепом, лагерь и причал
 import { THREE, G, clamp, lerp, smooth, fbm, noise, rng, rand, pick, dist2, damp, mat } from '../core.js';
-import { defZone, Z } from '../zone.js';
+import { defZone, Z, heightAt } from '../zone.js';
 import { Terrain } from '../terrain.js';
 import { Field, KIND } from '../nodes.js';
 import { need, Batch, fadeMat, propMat, propMesh } from '../assets.js';
@@ -16,6 +16,7 @@ import { sfx } from '../audio.js';
 import { CAMP, DOCK, buildCamp, campInteract, updateCamp, enterCamp } from '../camp.js';
 import { initLife, updateLife } from '../life.js';
 import '../bosses/guardian.js';
+import { DEN, buildDen, updateDen } from '../bosses/alpha.js';
 
 export const SIZE = 280, HALF = 140, LH = { x: 84, z: -34, h: 9 }, GROVE = { x: -72, z: 30 }, MOUNT = { x: -28, z: -58 }, YARD = { x: -40, z: 4, h: 3.3 }, MINE = { x: -16, z: -26, h: 3.6 };
 const PATH = [[6, 92], [14, 66], [34, 44], [44, 18], [60, -8], [76, -26], [84, -34]], PATH2 = [[14, 66], [24, 74], [32, 80]], PATH3 = [[14, 66], [-4, 44], [-22, 22], [-34, 10]], PATH4 = [[-4, 44], [-9, 26], [-15, 6], [-16, -19]];
@@ -56,11 +57,11 @@ export const isle = defZone({
     const { group, colliders } = this; lh = G.lh = makeLighthouse(); lh.position.set(LH.x, T.heightAt(LH.x, LH.z), LH.z); group.add(lh); colliders.add({ x: LH.x, z: LH.z, r: 3.2, h: 16, wall: true });
     const wr = makeWreck(), wz = spawnPt.z + 7; wr.position.set(spawnPt.x - 10, T.heightAt(spawnPt.x - 10, wz) + .3, wz); wr.rotation.set(.12, .8, .16); group.add(wr); colliders.add({ x: spawnPt.x - 10, z: wz, r: 2.4 });
     RUINS.forEach(([x, z], i) => { const o = makeRuin(i), a = i * 1.3; o.position.set(x, T.heightAt(x, z), z); o.rotation.y = a; group.add(o); for (const [px, pz] of o.userData.col) colliders.add({ x: x + px * Math.cos(a) + pz * Math.sin(a), z: z - px * Math.sin(a) + pz * Math.cos(a), r: .5 }); addChest(this, { id: i, x, z, a, loot: LOOT[i], kind: i === 4 || i === 7 ? 'chest-gold' : 'chest' }); });
-    this.yard(); this.mine(); await buildCamp(this); Object.assign(this.places, { light: [LH.x, LH.z], crypt: [YARD.x, YARD.z], cave: [MINE.x, MINE.z + 3], camp: [CAMP.x, CAMP.z], boat: DOCK.end, dragon: DOCK.end }); initLife(this); progress(1);
+    this.yard(); this.mine(); buildDen(this); await buildCamp(this); Object.assign(this.places, { light: [LH.x, LH.z], crypt: [YARD.x, YARD.z], cave: [MINE.x, MINE.z + 3], den: [DEN.x, DEN.z], camp: [CAMP.x, CAMP.z], boat: DOCK.end, dragon: DOCK.end }); initLife(this); progress(1);
   },
   // Деревья, камни, кусты
   scatter() {
-    const r = rng(777), CELL = 4.4, H = (x, z) => T.heightAt(x, z), poi = [[LH.x, LH.z, 13], [spawnPt.x, spawnPt.z, 6], [CAMP.x, CAMP.z, 14], [YARD.x, YARD.z, 13], [MINE.x, MINE.z, 8], ...RUINS.map(([x, z]) => [x, z, 5])], add = (k, x, z, s) => F.add(k, x, z, s, r() * 6.28);
+    const r = rng(777), CELL = 4.4, H = (x, z) => T.heightAt(x, z), poi = [[LH.x, LH.z, 13], [spawnPt.x, spawnPt.z, 6], [CAMP.x, CAMP.z, 14], [YARD.x, YARD.z, 13], [MINE.x, MINE.z, 8], [DEN.x, DEN.z + 1, 10], ...RUINS.map(([x, z]) => [x, z, 5])], add = (k, x, z, s) => F.add(k, x, z, s, r() * 6.28);
     for (let gz = -HALF; gz < HALF; gz += CELL) for (let gx = -HALF; gx < HALF; gx += CELL) {
       const x = gx + r() * CELL * .85, z = gz + r() * CELL * .85, h = H(x, z), q = r(), s = .8 + r() * .45, q2 = r(); if (h < .5 || T.slopeAt(x, z) > .8 || poi.some(o => dist2(x, z, o[0], o[1]) < o[2]) || pathD(x, z) < 2.6) continue;
       if (h < 1.7) { if (q < .24) add('palm', x, z, s); else if (q < .27) add('rock', x, z, s * .8); else if (q < .4) add('deco', x, z, s); continue; }
@@ -90,12 +91,12 @@ export const isle = defZone({
   },
   enter() { spawnT = 1; enterCamp(); if (S.stage === 3 && !S.won) setTimeout(() => Z === isle && G.summon(), 4000); },
   update(dt, time) {
-    const u = lh.userData, lit = G.title || S.stage >= 3, p = G.player, n = env.night; u.scaf.visible = !G.title && S.stage < 1; u.gear.visible = G.title || S.stage >= 2; u.gear.rotation.y += dt * .8; u.lamp.material.color.set(lit ? '#fff0b8' : '#3a3a4a').multiplyScalar(lit ? 3 : 1); u.lamp.rotation.y += dt; u.beam.visible = lit; u.beam.rotation.y += dt * .45; u.bm.uniforms.uA.value = .1 + n * .4; if (lit && Math.random() < dt * 14) spark(LH.x, lh.position.y + 14.5, LH.z, '#ffdf90', { v: .5, up: .3, s: 2.6, l: .6 }); updateCamp(dt, time); updateLife(dt, time, p); if (G.title) return;
+    const u = lh.userData, lit = G.title || S.stage >= 3, p = G.player, n = env.night; u.scaf.visible = !G.title && S.stage < 1; u.gear.visible = G.title || S.stage >= 2; u.gear.rotation.y += dt * .8; u.lamp.material.color.set(lit ? '#fff0b8' : '#3a3a4a').multiplyScalar(lit ? 3 : 1); u.lamp.rotation.y += dt; u.beam.visible = lit; u.beam.rotation.y += dt * .45; u.bm.uniforms.uA.value = .1 + n * .4; if (lit && Math.random() < dt * 14) spark(LH.x, lh.position.y + 14.5, LH.z, '#ffdf90', { v: .5, up: .3, s: 2.6, l: .6 }); updateCamp(dt, time); updateLife(dt, time, p); if (G.title) return; updateDen();
     if (dist2(p.x, p.z, LH.x, LH.z) < 22) S.seenLight = true;
     const near = (R, y0, y1) => { const x = p.x + rand(-R, R), z = p.z + rand(-R, R), h = T.heightAt(x, z); return [x, h + rand(y0, y1), z, h]; };
     if (dist2(p.x, p.z, GROVE.x, GROVE.z) < 36 && Math.random() < dt * 14) { const [x, y, z] = near(10, .3, 2); spark(x, y, z, '#b48cff', { v: .3, up: .4, s: .2, l: 2.2 }); } else if (Math.random() < dt * (n > .5 ? 9 : 3)) { const [x, y, z, h] = near(11, .4, 1.8); if (h > 1) spark(x, y, z, n > .5 ? '#d8ff7a' : '#fff3c0', { v: .5, up: .2, s: n > .5 ? .2 : .1, l: 2.6 }); }
   },
-  canBuild: (x, z) => dist2(x, z, LH.x, LH.z) > 6 && dist2(x, z, YARD.x, YARD.z) > 13 && dist2(x, z, MINE.x, MINE.z) > 9 && dist2(x, z, CAMP.x, CAMP.z) > 13,
+  canBuild: (x, z) => dist2(x, z, LH.x, LH.z) > 6 && dist2(x, z, YARD.x, YARD.z) > 13 && dist2(x, z, MINE.x, MINE.z) > 9 && dist2(x, z, DEN.x, DEN.z) > 12 && dist2(x, z, CAMP.x, CAMP.z) > 13,
   dust: p => T.heightAt(p.x, p.z) < 1.5 ? '#ecd9a8' : '#a9b878',
   // Кто где водится
   spawner(dt) {
@@ -110,4 +111,4 @@ export const isle = defZone({
 });
 
 G.advance = () => { S.stage++; sfx.level(); quake(.4); buzz(80); G.addXp(50); const y = lh.position.y; for (let i = 0; i < 40; i++) spark(LH.x + rand(-3, 3), y + rand(0, 14), LH.z + rand(-3, 3), '#ffd870', { v: 1, up: 1.5, s: .5, l: 1.4 }); G.ui.toast(['', 'Башня стоит крепко', 'Механизм собран', 'Маяк горит. Что-то проснулось'][S.stage]); if (S.stage === 3) setTimeout(G.summon, 2600); G.save(); };
-G.summon = () => { if (boss() || S.won || Z !== isle) return; const a = Math.atan2(G.player.x - LH.x, G.player.z - LH.z) + 1.2, m = spawnMob('guardian', LH.x + Math.sin(a) * 9.5, LH.z + Math.cos(a) * 9.5); m.rot = Math.atan2(G.player.x - m.x, G.player.z - m.z); sfx.roar(); quake(1.1); buzz(200); };
+G.summon = () => { if (boss() || S.won || Z !== isle) return; const a = Math.atan2(G.player.x - LH.x, G.player.z - LH.z) + 1.2, m = spawnMob('guardian', LH.x + Math.sin(a) * 9.5, LH.z + Math.cos(a) * 9.5); m.rot = Math.atan2(G.player.x - m.x, G.player.z - m.z); quake(.7); buzz(120); G.cine({ x: m.x, z: m.z, y: heightAt(m.x, m.z) + 2.5, dist: 12.5, pitch: .16, yaw: m.rot + .3, t: 3.6 }); setTimeout(() => boss()?.k === 'guardian' && G.ui.title('Страж маяка', 'Камни помнят, кто погасил огонь'), 2300); };
