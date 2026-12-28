@@ -1,6 +1,7 @@
 // Небо, солнце, туман и время суток. У каждой локации свой набор красок (SKY)
 import { THREE, G, U, FOG, clamp, lerp, smooth } from './core.js';
 import { cloudTex } from './nature-tex.js';
+import { shadowSeen } from './nature-view.js';
 import { initNatureTex, OUT } from './nature-mat.js';
 
 // night: 0 день, 1 ночь; sun: где солнце (или луна) на небе; light: сила прямого света 0..1; flash: вспышка молнии (ставит weather.js)
@@ -30,7 +31,10 @@ const SC = THREE.ShaderChunk, SP = 'shadowmap_pars_fragment'; SC[SP] = SC[SP].re
 // Цвет неба у горизонта: его же берут туман и вода вдали, поэтому линии стыка нет
 let sun, hemi, sky, u; const BOX = 34;
 export function initSky() {
-  initNatureTex(); const { scene } = G; hemi = new THREE.HemisphereLight(); sun = new THREE.DirectionalLight(); sun.castShadow = true; const s = G.low ? 1024 : 2048; sun.shadow.mapSize.set(s, s); const c = sun.shadow.camera; c.left = c.bottom = -BOX; c.right = c.top = BOX; c.near = 1; c.far = 150; sun.shadow.bias = -.0006; sun.shadow.normalBias = .06; scene.add(hemi, sun, sun.target); scene.fog = new THREE.Fog(0xffffff, 1, 2); G.sun = sun; G.hemi = hemi;
+  initNatureTex(); const { scene } = G; hemi = new THREE.HemisphereLight(); sun = new THREE.DirectionalLight(); sun.castShadow = true; const s = G.low ? 1024 : 2048; sun.shadow.mapSize.set(s, s); const c = sun.shadow.camera; c.left = c.bottom = -BOX; c.right = c.top = BOX; c.near = 1; c.far = 150; sun.shadow.bias = -.0006; sun.shadow.normalBias = .06; scene.add(hemi, sun, sun.target);
+  // в карту теней идут только предметы, чья тень попадает в кадр: тяжёлые постройки и жители за спиной камеры не рисуются
+  { const fr = sun.shadow.getFrustum(), sp = new THREE.Sphere(); fr.intersectsObject = o => { const g = o.boundingSphere !== undefined ? o : o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); sp.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); return fr.intersectsSphere(sp) && shadowSeen(sp.center, sp.radius, env.sun); }; }
+  scene.fog = new THREE.Fog(0xffffff, 1, 2); G.sun = sun; G.hemi = hemi;
   u = { uTop: { value: new THREE.Color() }, uSc: { value: new THREE.Color() }, uNi: { value: 0 }, uMoon: { value: 0 }, uVis: { value: 1 }, uCl: { value: 1 }, uOv: { value: 0 }, uFl: { value: 0 }, uBow: { value: 0 }, uCt: { value: cloudTex() }, ...U };
   const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: u, vertexShader: 'varying vec3 d;void main(){d=position;vec4 q=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=q.xyww;}',
     fragmentShader: `varying vec3 d;uniform vec3 uTop,uSc;uniform float uNi,uTime,uCl,uOv,uMoon,uVis,uFl,uBow;uniform sampler2D uNz,uCt;${FOG}
