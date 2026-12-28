@@ -3,7 +3,7 @@ import { THREE, G, U, clamp, damp, angDiff, rand, pick, dist2, smooth } from './
 import { Z, heightAt, blocked } from './zone.js';
 import { MOB_MODEL } from './models.js';
 import { Rig, rigReady } from './rig.js';
-import { S, perk, bonus } from './data.js';
+import { S, perk, bonus, maxMp } from './data.js';
 import { collide, hurtBuild, builds } from './builds.js';
 import { burst, spark, text, drop, buzz, quake, ring } from './fx.js';
 import { vfx } from './vfx.js';
@@ -52,8 +52,9 @@ export const ELITE = {
 // o: {elite: true или имя из ELITE, rise: вылезает из земли, sleep: лежит, пока не подойдёшь, hp, dmg: множители, rot, home:[x,z]}
 export function spawnMob(k, x, z, o = {}) {
   let D = MOBS[k]; if (D.rig && !rigReady(D.rig)) return null; const day = Math.min(S.day - 1, 12), e = o.elite || o.elite === undefined && !D.boss && D.dmg && !D.calm && S.day > 2 && Math.random() < Math.min(.15, (S.day - 2) * .03 + (Z.outdoor ? 0 : .04)) ? 1 : 0, mod = e ? ELITE[o.elite] || pick(Object.values(ELITE)) : null; if (mod) D = { ...D, spd: D.spd * (mod.spd || 1), cd: D.cd * (mod.cd || 1), heavy: D.heavy || mod.heavy };
-  const hp = D.hp * (D.boss ? 1 : 1 + day * .07) * (1 + e * 1.3) * (mod?.hp || 1) * (o.hp || 1);
-  const m = { k, D, x, z, y: heightAt(x, z), alt: D.alt || 0, rot: o.rot ?? rand(6.28), hp, max: hp, dmg: D.dmg * (D.boss ? 1 : 1 + day * .05) * (1 + e * .3) * (o.dmg || 1), st: o.rise ? 'rise' : o.sleep ? 'sleep' : 'idle', t: rand(2), cd: rand(.3, 1.2), ph: rand(6), hx: o.home?.[0] ?? x, hz: o.home?.[1] ?? z, flash: 0, kx: 0, kz: 0, grow: o.rise || D.boss ? 1 : 0, tx: x, tz: z, stuck: 0, v: 0, elite: !!e, mod, sc: (D.k || 1) * (1 + e * .22), stf: {}, o };
+  // первый остров крепчает вместе с оружием героя: иначе после склепа волки падают от одного удара
+  const gl = Z.id === 'isle' && !D.boss && D.dmg ? Math.max(0, Math.max(S.gear.sword, S.gear.bow, S.gear.staff) - 1) : 0, hp = D.hp * (1 + gl * .32 + gl * gl * .05) * (D.boss ? 1 : 1 + day * .07) * (1 + e * 1.3) * (mod?.hp || 1) * (o.hp || 1);
+  const m = { k, D, x, z, y: heightAt(x, z), alt: D.alt || 0, rot: o.rot ?? rand(6.28), hp, max: hp, dmg: D.dmg * (1 + gl * .12) * (D.boss ? 1 : 1 + day * .05) * (1 + e * .3) * (o.dmg || 1), st: o.rise ? 'rise' : o.sleep ? 'sleep' : 'idle', t: rand(2), cd: rand(.3, 1.2), ph: rand(6), hx: o.home?.[0] ?? x, hz: o.home?.[1] ?? z, flash: 0, kx: 0, kz: 0, grow: o.rise || D.boss ? 1 : 0, tx: x, tz: z, stuck: 0, v: 0, elite: !!e, mod, sc: (D.k || 1) * (1 + e * .22), stf: {}, o };
   if (D.rig) { const L = D.look || {}; m.R = new Rig(D.rig, { ...L, ...(o.look || {}), scale: m.sc, ...(e ? { emissive: '#' + new THREE.Color(mod.c).multiplyScalar(.2).getHexString(), rim: 2.6 } : {}) }); m.g = m.R.obj; const c = D.c; for (const s in D.arm || {}) m.R.hold(s, D.arm[s]); if (o.rise && c.rise && m.R.has(c.rise)) { m.R.loop(c.idle); m.t = 0; m.riseT = m.R.shot(c.rise, { fade: 0, speed: 1.25 }); vfx.smoke(x, m.y + .1, z, { n: 7, s: 1.1, color: '#6d5a44', up: .8 }); burst(x, m.y + .1, z, '#7a6248', 14, 3.4, .13); } else { m.R.loop(D.sleep && o.sleep ? D.sleep : c.idle); if (o.rise) m.st = 'idle'; } D.init?.(m); }
   else { m.M = (D.make || MOB_MODEL[D.proc])(m); m.g = m.M.g; m.st = o.sleep ? 'sleep' : 'idle'; D.init?.(m); }
   m.g.position.set(x, m.y + m.alt, z); m.g.rotation.y = m.rot; G.scene.add(m.g); mobs.push(m); return m;
@@ -74,7 +75,7 @@ function wake(m) { if (m.mod && !m.told) { m.told = true; text(m.x, mid(m) + 1.4
 function die(m) {
   const D = m.D; m.hp = 0; m.st = 'dead'; m.t = 0; S.stats.kills++; S.stats.k[m.k] = (S.stats.k[m.k] || 0) + 1; D.boss ? sfx.roar() : sfx.die(); buzz(D.boss ? 300 : 20); if (m.R) m.dieT = m.R.shot(pick(D.c.die), { hold: true, fade: .06, speed: D.boss ? .8 : 1.3 }); else m.dieT = .1; m.M && burst(m.x, mid(m), m.z, D.fx, 16, 5, .13);
   for (const [i, a, b] of D.loot || []) { let n = Math.round(rand(a - .49, b + .49) * (m.elite ? 2 : 1)) + (Math.random() < (perk('luck') + bonus('luck')) * .25 ? 1 : 0); while (n > 0) { const q = i === 'coin' ? Math.min(n, 3) : 1; drop(i, q, m.x, m.z); n -= q; } }
-  if (m.mod) { drop('coin', 3, m.x, m.z); m.mod.die?.(m); } G.addXp(D.xp * (m.elite ? 2.5 : 1)); D.die?.(m); G.onKill?.(m);
+  if (m.mod) { drop('coin', 3, m.x, m.z); m.mod.die?.(m); } S.mp = Math.min(maxMp(), S.mp + 4); G.addXp(D.xp * (m.elite ? 2.5 : 1)); D.die?.(m); G.onKill?.(m);
 }
 
 // ---------- движение
