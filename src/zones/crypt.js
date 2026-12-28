@@ -19,6 +19,7 @@ import { X, stoneMat, decalMat, aimCut, flames, motes, mist, water, beam } from 
 import { Kit, shell, trim } from './crypt-art.js';
 import { dress, GEO } from './crypt-rooms.js';
 import { King } from '../bosses/necro.js';
+import { pet } from '../pet.js';
 import { bind, thing, liveMat, Door, Gate, Bars, Spikes, Saw, Pickup, sigil } from './crypt-live.js';
 
 const PI = Math.PI, H = PI / 2, D = n => 'dungeon/' + n, wait = () => new Promise(r => setTimeout(r));
@@ -153,7 +154,7 @@ defZone({
   },
   mood(k) { const M = MOOD[this.room] || MOOD.B; for (const r of SKY.crypt) { r[2].lerp(M.c[0], k); r[8].copy(r[2]); r[5].lerp(M.c[1], k); r[6].lerp(M.c[2], k); r[7] += (M.p - r[7]) * k; } look.tint.lerp(M.c[3], k); this.motes.u.uK.value.copy(M.c[1]).lerp(M.c[2], .3); },
   update(dt, time) {
-    const p = G.player, q = roomAt(p.x, p.z); if (q) { this.last[0] = p.x; this.last[1] = p.z; this.room = q === 'M' && this.boss.on && this.boss.f > 1 ? 'M' + this.boss.f : MOOD[q] ? q : this.room; } else { p.x = this.last[0]; p.z = this.last[1]; } this.mood(1 - Math.exp(-dt * 2.2)); aimCut(damp(X.uCutP.value.y, p.y, 8, dt)); this.motes.u.uH.value = U.uRes.value.y;
+    const p = G.player, q = roomAt(p.x, p.z); if (q) { this.last[0] = p.x; this.last[1] = p.z; this.room = q === 'M' && this.boss.on && this.boss.f > 1 ? 'M' + this.boss.f : MOOD[q] ? q : this.room; } else { p.x = this.last[0]; p.z = this.last[1]; } this.mood(1 - Math.exp(-dt * 2.2)); aimCut(damp(X.uCutP.value.y, p.y, 8, dt)); this.motes.u.uH.value = U.uRes.value.y; if (S.pet && !roomAt(pet.x, pet.z)) { pet.x = p.x; pet.z = p.z; } // волчонок не бегает в толще скалы
     for (const d of this.doors) d.update(dt, p); this.gate.update(dt); this.barsJ.update(dt); this.barsM.update(dt); this.spikes.update(dt, time, p); for (const s of this.saws) s.update(dt, time, p); this.key?.update(dt, time, p); this.box?.update(dt, time, p); for (const o of this.fog) o.visible = roomDist(o.r, p.x, p.z) < 13; for (const k in SQ) SQ[k].update(dt, p);
     if (p.rolling) this.field.near(p.x, p.z, 2, n => { if (n.kind !== 'c_crack' && dist2(n.x, n.z, p.x, p.z) < KIND[n.kind].r + .75) this.field.smash(n); }); this.cull(p);
     // громила: дверь захлопывается, когда герой вошёл

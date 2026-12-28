@@ -3,7 +3,7 @@ import { THREE, G, U, FOG, mat, clamp, rng } from '../core.js';
 import { HALF, LK, floorIx } from './crypt-map.js';
 
 // uCutP: точка, на которую смотрит камера; uCutD: куда смотрит (по земле). Всё, что стоит между ними, опускается
-export const X = { uLM: { value: null }, uN: { value: null }, uCutP: { value: new THREE.Vector3() }, uCutD: { value: new THREE.Vector2(0, -1) }, uMist: { value: new THREE.Vector4(.3, .4, .5, 0) }, uHole: { value: 0 } }; // uHole: выше этого предметы перед героем просвечивают
+export const X = { uLM: { value: null }, uN: { value: null }, uCutP: { value: new THREE.Vector3() }, uCutD: { value: new THREE.Vector2(0, -1) }, uMist: { value: new THREE.Vector4(.3, .4, .5, 0) }, uHole: { value: 0 } }; // uHole: выше этого предметы перед героем просвечивают, полы и ступени никогда
 // Код модуля лежит в атрибуте sway: вид (0 обычное, 1 стена: сжимается по высоте, 2 навесное: прячется, 3 влажный пол), этаж и центр модуля.
 // Просто 0..3 без остального: отдельный предмет, центр и пол берутся из его матрицы
 export const code = (mode, y, x = 0, z = 0) => mode + 4 * (floorIx(y) + 16 * (clamp(Math.round((x + 51.2) / .4), 0, 255) + 256 * clamp(Math.round((z + 51.2) / .4), 0, 255)));
@@ -29,7 +29,7 @@ export function stoneMat(o = {}, extra = '') {
       wq=instanceMatrix*wq;vWN=mat3(instanceMatrix)*vWN;
       #endif
       wq=modelMatrix*wq;vW=wq.xyz;vWN=normalize(mat3(modelMatrix)*vWN);vRel=vW.y-fl;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uLM,uN;uniform float uTime;uniform vec4 uMist;uniform float uHole;varying vec3 vW,vWN;varying float vRel,vGl;').replace('vViewPosition.z<uPd-.9', 'vViewPosition.z<uPd-.9&&vW.y>uHole').replace('#include <opaque_fragment>', `{
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uLM,uN;uniform float uTime;uniform vec4 uMist;uniform float uHole;varying vec3 vW,vWN;varying float vRel,vGl;').replace('vViewPosition.z<uPd-.9', 'vViewPosition.z<uPd-.9&&vW.y>uHole&&vRel>.9').replace('#include <opaque_fragment>', `{
       vec4 lm=texture2D(uLM,(vW.xz+vWN.xz*.5)*${(1 / (2 * HALF)).toFixed(8)}+.5);float ao=mix(lm.a,1.,smoothstep(.04,1.3,vRel)),up=mix(1.,.1,smoothstep(1.9,4.4,vRel)),fk=1.+.07*sin(uTime*7.+vW.x*.9)*sin(uTime*11.+vW.z*.7);
       float gr=texture2D(uN,vW.xz*.19+vW.y*.11).r;diffuseColor.rgb*=.8+gr*.42;
       vec3 li=lm.rgb*lm.rgb*${LK.toFixed(2)}*fk;outgoingLight=(outgoingLight*mix(up,1.,.2)*(.8+gr*.42)+diffuseColor.rgb*li*up)*ao;

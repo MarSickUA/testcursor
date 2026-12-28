@@ -51,14 +51,14 @@ const LOOKS = {
 };
 export const lookOf = r => LOOKS[r] || LOOKS.B;
 const box = (w, h, d, c, o) => p(new THREE.BoxGeometry(w, h, d), c, [0, 0, 0], [0, 0, 0], [1, 1, 1], o);
-let tierG, tierDG, postG, stepG;
+let tierG, tierDG, postG;
 const edge = (i, k) => { let n = 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!RM[(k + b) * N + i + a]) n++; return n > 1; }; // угол комнаты
 // Полы, стены, столбы, тёмный второй ярус и скала
 export async function shell(kit, tick) {
   const r = rng(31), rot = () => (r() * 4 | 0) * PI / 2, H2 = TOP - 2.8, tier = (k, w, d) => trim(k, merge([box(w, H2, d, '#34313e', { top: '#1a1822' }), p(new THREE.PlaneGeometry(w + .12, d + .14).rotateX(-PI / 2), '#4b4a50', [0, H2 / 2 + .02, 0])]), (x, y, z, nx, ny) => ny > -.5 && (ny < .5 || y > H2 / 2 + .01)); tierG = tier('tier', C, .56); tierDG = tier('tierD', C * Math.SQRT2, .56); postG = tier('postT', .96, .96);
   for (let c = 0; c < N * N; c++) {
     const id = RM[c]; if (!id) continue; const i = c % N, k = c / N | 0, x = cx(i), z = cx(k), y = HT[c], [ft] = lookOf(id), v = .9 + noise(i * 1.7 + 3, k * 1.7 + 8) * .2, o = { tint: ft, dim: v, fy: y, mode: 'ABDIKM'.includes(id) ? 3 : 0 };
-    if (SZ[c]) { stairs(kit, i, k, c, ft); continue; } if (id === 'C' && k > 21 && k < 25) continue; // клетки с шипами кладёт ловушка
+    if (SZ[c]) { stairs(kit, i, k, c, ft, i === 17 && { A: .82, K: .56 }[id]); continue; } if (id === 'C' && k > 21 && k < 25) continue; // клетки с шипами кладёт ловушка
     if (id === 'E') { kit.put(floorG('floor-wood-large-dark'), x, y, z, (i + k) % 2 * PI / 2, 1, { ...o, tint: '#a8b0a4' }); continue; } if (id === 'F' && k < 19) { kit.put(floorG('floor-wood-large'), x, y, z, PI / 2, 1, { ...o, tint: '#a8b0a0' }); continue; }
     if (id === 'G') { for (let q = 0; q < 4; q++) kit.put(floorG('floor-tile-small'), x + (q % 2 - .5) * 1.4, y, z + ((q / 2 | 0) - .5) * 1.4, 0, 1, { ...o, mode: 3, tint: (q + (q / 2 | 0)) % 2 ? '#cdb98e' : '#857a7c' }); continue; }
     if (id === 'J' && r() < .62 || id === 'S' || id === 'H' && r() < .5) { kit.put(floorG(r() < .3 ? 'floor-dirt-large-rocky' : 'floor-dirt-large'), x, y - .01, z, rot(), 1, o); continue; }
@@ -78,8 +78,10 @@ export async function shell(kit, tick) {
   for (const { i, k, T } of cells.values()) { const n = T.length, P = new Float32Array(n * 3), K = new Float32Array(n * 4), g = new THREE.BufferGeometry(); T.forEach((v, q) => { P.set([v[0] - cx(i), v[1], v[2] - cx(k)], q * 3); const t = clamp(noise(v[0] * .9 + 30, v[2] * .9 + 30) * 1.3 - .25) * clamp(v[3] / 2); K.set([lerp(dark.r, lite.r, t), lerp(dark.g, lite.g, t), lerp(dark.b, lite.b, t), 1], q * 4); }); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(K, 4)); g.setAttribute('sway', new THREE.BufferAttribute(new Float32Array(n), 1)); g.computeVertexNormals(); const c = clamp(k, 0, N - 1) * N + clamp(i, 0, N - 1); kit.put(g, cx(i), 0, cx(k), 0, 1, { mode: 1, fy: HT[c] }); }
   await tick(.25);
 }
-// Лестница: ступени по 0.2 м на наклонной клетке
-function stairs(kit, i, k, c, tint) {
-  stepG ??= trim('step', p(geo.box(C - .04, .5, .52, .05), '#8d8791', [0, 0, 0], [0, 0, 0], [1, 1, 1], { top: '#a9a2a8' }), (x, y, z, nx, ny, nz) => ny > -.5 && Math.abs(nx) < .9); const s = SZ[c], n = Math.max(1, Math.round(Math.abs(s) * C / .2)), d = C / n, x = cx(i), z0 = k * C - N * C / 2; for (let q = 0; q < n; q++) { const z = z0 + (q + .5) * d, y = HT[c] + s * (z - cx(k)); kit.put(stepG, x, y - .22, z, 0, [1, 1, d / .5], { tint, fy: y, dim: .92 + noise(i * 3 + q, k * 5) * .16 }); }
+// Лестница: ступени по 0.2 м на наклонной клетке. Внутренний угол темнее, край светлее, иначе сверху ступеней не видно. carpet: яркость дорожки
+const treadG = {}, tread = (key, up, g) => treadG[key + up] ??= (() => { const o = trim(key + up, g(), (x, y, z, nx, ny) => ny > -.5 && Math.abs(nx) < .9), P = o.attributes.position.array, K = o.attributes.color.array; for (let i = 0; i < P.length / 3; i++) { const f = lerp(1.14, .5, clamp(P[i * 3 + 2] * up / .52 + .5) ** 1.5); for (let h = 0; h < 3; h++) K[i * 4 + h] *= f; } return o; })();
+function stairs(kit, i, k, c, tint, carpet) {
+  const s = SZ[c], up = Math.sign(s), n = Math.max(1, Math.round(Math.abs(s) * C / .2)), d = C / n, x = cx(i), z0 = k * C - N * C / 2, step = tread('step', up, () => p(geo.box(C + .04, .5, .52, .05), '#8d8791', [0, 0, 0], [0, 0, 0], [1, 1, 1], { top: '#a9a2a8' })), run = tread('run', up, () => merge([p(geo.box(2.1, .5, .54, .03), '#7a1822', [0, 0, 0], undefined, [1, 1, 1], { top: '#a42832' }), ...[-1, 1].map(q => p(geo.box(.1, .5, .55, .02), '#a87828', [q * .92, .012, 0], undefined, [1, 1, 1], { top: '#e0ae48' }))]));
+  for (let q = 0; q < n; q++) { const z = z0 + (q + .5) * d, y = HT[c] + s * (z - cx(k)); kit.put(step, x, y - .22, z, 0, [1, 1, d / .5], { tint, fy: y, dim: .96 + noise(i * 3 + q, k * 5) * .12 }); if (carpet) kit.put(run, x, y - .19, z, 0, [1, 1, d / .5], { fy: y, dim: carpet * (.95 + noise(q * 3, k * 5) * .1) }); }
 }
 export { wallAt, sticker };

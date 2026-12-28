@@ -53,6 +53,8 @@ const at = (i, k) => i < 0 || k < 0 || i >= N || k >= N ? '' : RM[k * N + i];
 
 // Помосты: круги [x, z, r, высота] и прямоугольник; клетки с ними помечены, остальные не проверяются
 const UP = new Uint8Array(N * N), step = (c, x, z) => { if (UP[c] === 1) { const d = Math.hypot(x, z + 43.3); return d < 2.75 ? .33 : d < 3.6 ? .16 : 0; } return Math.abs(x - 19.9) < 1.35 && Math.abs(z - 18.2) < 1.85 ? .24 : 0; }; for (const [r, n, x0, x1, z0, z1] of [['M', 1, -3.8, 3.8, -47, -39.6], ['G', 2, 18.3, 21.3, 16.3, 20.1]]) for (const c of ROOMS[r].cells) { const x = cx(c % N), z = cx(c / N | 0); if (x + C / 2 > x0 && x - C / 2 < x1 && z + C / 2 > z0 && z - C / 2 < z1) UP[c] = n; }
+// Ровный ли пол вокруг точки: на ступенях и у стен наклейки не лежат
+export const floorIn = (x, z, r) => { const f = (a, b) => { const i = Math.floor((a + HALF) / C), k = Math.floor((b + HALF) / C), c = k * N + i; return RM[c] && !SZ[c] ? HT[c] : null; }, h = f(x, z); return h !== null && [[r, 0], [-r, 0], [0, r], [0, -r]].every(([a, b]) => f(x + a, z + b) === h); };
 export function heightAt(x, z) { const i = Math.floor((x + HALF) / C), k = Math.floor((z + HALF) / C); if (i < 0 || k < 0 || i >= N || k >= N) return 0; const c = k * N + i, s = SZ[c], h = s ? HT[c] + s * (z - (k + .5) * C + HALF) : HT[c]; return UP[c] ? h + step(c, x, z) : h; }
 export const floorAt = (x, z) => { const h = heightAt(x, z), i = Math.floor((x + HALF) / C), k = Math.floor((z + HALF) / C), c = k * N + i; return UP[c] ? h - step(c, x, z) : h; }; // пол без помостов: от него считается обстановка
 export function roomAt(x, z) { const i = Math.floor((x + HALF) / C), k = Math.floor((z + HALF) / C); return i < 0 || k < 0 || i >= N || k >= N ? '' : RM[k * N + i]; }
