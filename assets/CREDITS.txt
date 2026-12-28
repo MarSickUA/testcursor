@@ -1,0 +1,15 @@
+Модели, скелеты, анимации и палитры в этой папке: CC0 1.0 (общественное достояние)
+https://creativecommons.org/publicdomain/zero/1.0/
+Авторов можно не указывать, но они этого заслуживают.
+
+Kay Lousberg, KayKit (www.kaylousberg.com)
+  Adventurers, Skeletons, Character Animations, Fantasy Weapons Bits, Medieval Hexagon Pack,
+  Dungeon Pack, Resource Bits, Mixed Bag 1, Halloween Bits
+  файлы: hero/, mob/, anim.glb, anim-large.glb, weapons.glb, items.glb, town.glb, dungeon.glb, grave.glb
+
+Quaternius (quaternius.com)
+  волк, лиса, олень, олениха, нетопырь, дракон
+  файлы: beast/
+
+Файлы переупакованы скриптами из tools/: цвет палитр перенесён в вершины, лишнее убрано.
+Остальное в игре (природа, море, рельеф, боссы Страж и Королева, эффекты, звук, музыка) создаётся кодом.
