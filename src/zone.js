@@ -8,6 +8,7 @@
 //   spawns: {start:[x,z,угол], ...}   точки входа
 //   enter(key), leave()      при переходе; update(dt,time) каждый кадр; spawner(dt) появление врагов
 //   interact(player)         {t:'подпись', f(){}} для большой кнопки действия или undefined
+//   push(e, r), inWall(x,z)  стены без отдельных препятствий (пещера): вытолкнуть круг, есть ли тут порода
 //   sky                      ключ набора неба из sky.js; far: дальность тумана
 //   canBuild(x,z), noFight   ограничения; map: {size, canvas} для карты; marks(): [{x,z,c,r}] метки карты
 import { THREE, G } from './core.js';
@@ -35,4 +36,4 @@ export function push(e, r, o) {
   const px = ox * (r - d), pz = oz * (r - d); e.x += px * c + pz * s; e.z += -px * s + pz * c; return true;
 }
 // Есть ли стена между точками (для взгляда врагов и прицела)
-export function blocked(ax, az, bx, bz) { const l = Math.hypot(bx - ax, bz - az), n = Math.ceil(l / .7), e = { x: 0, z: 0 }; let hit = false; for (let i = 1; i < n && !hit; i++) { const t = i / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t; Z.colliders.near(x, z, .5, o => { if (o.wall && !hit) { e.x = x; e.z = z; if (push(e, .05, o)) hit = true; } }); } return hit; }
+export function blocked(ax, az, bx, bz) { const l = Math.hypot(bx - ax, bz - az), n = Math.ceil(l / .7), e = { x: 0, z: 0 }; let hit = false; for (let i = 1; i < n && !hit; i++) { const t = i / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t; if (Z.inWall?.(x, z)) { hit = true; break; } Z.colliders.near(x, z, .5, o => { if (o.wall && !hit) { e.x = x; e.z = z; if (push(e, .05, o)) hit = true; } }); } return hit; }

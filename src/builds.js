@@ -19,7 +19,7 @@ export function collide(e, r, mob) {
   let hit = null;
   const circ = (x, z, R) => { const dx = e.x - x, dz = e.z - z, d = Math.hypot(dx, dz), m = R + r; if (d < m && d > .0001) { e.x = x + dx / d * m; e.z = z + dz / d * m; return true; } };
   near(e.x, e.z, 3, n => { const k = NR[n.kind] ?? KIND[n.kind].r * .9; if (k) circ(n.x, n.z, k * n.s); });
-  Z.colliders.near(e.x, e.z, r + .1, c => { push(e, r, c); });
+  Z.colliders.near(e.x, e.z, r + .1, c => { push(e, r, c); }); Z.push?.(e, r);
   for (const b of builds) {
     const { x, z, k, r: a } = b.d; if (Math.abs(e.x - x) > 4 || Math.abs(e.z - z) > 4 || (k === 'gate' && !mob)) continue; const D = b.D;
     if (D.box) { const c = Math.cos(a), s = Math.sin(a), dx = e.x - x, dz = e.z - z, lx = dx * c - dz * s, lz = dx * s + dz * c, [hx, hz] = D.box, qx = clamp(lx, -hx, hx), qz = clamp(lz, -hz, hz); let ox = lx - qx, oz = lz - qz, d = Math.hypot(ox, oz); if (d >= r) continue; hit = b;

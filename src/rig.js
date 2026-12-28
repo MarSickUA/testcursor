@@ -22,7 +22,7 @@ export class Rig {
     const M = MODELS[id]; if (!M?.g) throw new Error('Модель не загружена: ' + id); this.id = id; this.M = M; this.clips = clips(M.L || M.g);
     const t = M.tex && texture(`assets/${tex || M.tex}.png`); this.m = mat({ ...(t ? { map: t } : {}), soft: .35, rim, dis }); if (tint) this.m.color.set(tint); if (emissive) this.m.emissive.set(emissive); this.baseEm = this.m.emissive.clone();
     this.gm = new THREE.MeshBasicMaterial({ color: new THREE.Color(glowColor || '#8ff4ff').multiplyScalar(2.2) });
-    const { root, meshes } = instance(M.g, n => /glow/i.test(n) ? this.gm : this.m); this.obj = new THREE.Group(); this.body = root; root.scale.setScalar((M.k || 1) * scale); this.obj.add(root); this.meshes = meshes; if (hide) for (const o of meshes) if (hide.test(o.name)) o.visible = false;
+    const { root, meshes } = instance(M.g, n => n === 'Glow' ? this.gm : this.m, hide); this.obj = new THREE.Group(); this.body = root; root.scale.setScalar((M.k || 1) * scale); this.obj.add(root); this.meshes = meshes;
     this.bones = {}; root.traverse(o => { if (o.isBone || /^handslot/.test(o.name)) this.bones[o.name] = o; }); this.unit = 1 / ((M.k || 1) * (M.lib ? .7 : 1));
     this.mix = new THREE.AnimationMixer(root); this.acts = new Map(); this.L = []; this.over = null; this.cur = ''; this.flash = 0; this.fc = new THREE.Color('#fff'); this.dead = false;
   }
