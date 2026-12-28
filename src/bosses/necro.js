@@ -4,7 +4,7 @@
 import { THREE, G, U, clamp, damp, angDiff, rand, pick, dist2, geo, p as P, merge } from '../core.js';
 import { heightAt } from '../zone.js';
 import { defMob, SKEL, spawnMob, hitMob, mobs, move, face, mid } from '../mobs.js';
-import { shots } from '../combat.js';
+import { shots, power } from '../combat.js';
 import { Rig } from '../rig.js';
 import { S } from '../data.js';
 import { ring, burst, spark, quake, buzz, text } from '../fx.js';
@@ -13,7 +13,7 @@ import { flash } from '../lamps.js';
 import { look } from '../post.js';
 import { noiseTex } from '../terrain.js';
 import { sfx } from '../audio.js';
-import { liveMat, sigil, fuse } from '../zones/crypt-live.js';
+import { liveMat, sigil } from '../zones/crypt-live.js';
 
 const PI = Math.PI, X0 = 0, Z0 = -36.4, R = 9.2, Y = -2.8, COL = ['', '#9a86ff', '#d860ff', '#ff4a78'], EYE = ['', '#8ff4ff', '#e08aff', '#ff4a5a'], RED = '#ff3b4a', END = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'; // центр, радиус и пол зала, цвета магии и глаз по фазам
 let K; // бой идёт один на всю игру
@@ -49,14 +49,14 @@ export class King {
   // Трон снова занят, если король ещё не побеждён
   reset() {
     this.on = this.over = this.shield = this.gone = false; this.m = this.co = this.ray = null; this.f = this.eye = 1; this.B.length = this.L.length = this.wv.length = 0; this.sv = []; this.sigK = 0; this.dropCage(); for (const o of this.fx) o.visible = false;
-    if (S.flags.necro) { this.doll?.dispose(); this.doll = null; return; } if (!this.doll) { const D = this.doll = new Rig('necromancer', { scale: 1.55, rim: 1.6 }); this.staff(D); D.loop('Sit_Chair_Idle', { fade: 0, speed: .5 }); D.obj.position.set(X0, -1.86, -43.32); this.g.add(D.obj); D.update(.01); fuse(D); } this.doll.obj.visible = true; this.doll.gm.color.set('#1c3038');
+    if (S.flags.necro) { this.doll?.dispose(); this.doll = null; return; } if (!this.doll) { const D = this.doll = new Rig('necromancer', { scale: 1.55, rim: 1.6 }); this.staff(D); D.loop('Sit_Chair_Idle', { fade: 0, speed: .5 }); D.obj.position.set(X0, -1.86, -43.32); this.g.add(D.obj); D.update(.01); } this.doll.obj.visible = true; this.doll.gm.color.set('#1c3038');
   }
   puff(x, z, n = 9) { const y = heightAt(x, z); vfx.smoke(x, y + .3, z, { n, s: 1.5, color: '#1a1026', l: .8, up: 1.5, v: 1.5 }); spark(x, y + 1.2, z, COL[this.f], { n: 26, v: 3, up: 2.4, s: .34, l: .7, spread: .6 }); }
 
-  // ---------- заставка: решётка падает, глаза загораются, король встаёт
+  // ---------- заставка: решётка падает, глаза загораются, король встаёт. Чем сильнее оружие героя, тем король крепче: бой держится 45-75 секунд
   *intro() {
     const D = this.doll; this.on = true; this.zone.barsM.set(true); G.cine({ x: X0, z: -43, y: -.75, dist: 6.4, pitch: .16, yaw: 0, t: 3.9 }); sfx.laugh(); yield .9; for (let i = 0; i < 12; i++) { D.gm.color.set(EYE[1]).multiplyScalar(i / 12 * 3.4); yield .04; } G.ui.title('Король костей', 'Он погасил маяк'); flash(X0, 0, -42, EYE[1], 40, 9, .5); yield .7;
-    D.obj.visible = false; const m = this.m = spawnMob('necro', X0, -42.1, { rot: 0, stay: true }); m.aggro = 99; m.low = m.hold = true; m.R.shot('Skeletons_Taunt_Longer', { fade: .2, speed: 1.15 }); this.puff(X0, -42.1); sfx.roar(); quake(.8); buzz(120); vfx.wave(X0, -42.1, 6, COL[2], .7); this.co = this.life(m); this.wait = 2.3;
+    D.obj.visible = false; const m = this.m = spawnMob('necro', X0, -42.1, { rot: 0, stay: true, hp: clamp(.35 + .65 * Math.max(power('sword'), power('bow'), power('staff')) / 27, .8, 2) }); m.aggro = 99; m.low = m.hold = true; m.R.shot('Skeletons_Taunt_Longer', { fade: .2, speed: 1.15 }); this.puff(X0, -42.1); sfx.roar(); quake(.8); buzz(120); vfx.wave(X0, -42.1, 6, COL[2], .7); this.co = this.life(m); this.wait = 2.3;
   }
   // ---------- порядок боя: два приёма, передышка
   *life(m) {

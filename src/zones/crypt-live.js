@@ -63,11 +63,3 @@ export class Pickup {
 }
 // Светящийся рисунок на полу, который крутится: круги перехода, портал
 export function sigil(tile, x, z, r, c, glow = .8) { const g = sticker(TILE[tile], new THREE.Matrix4(), { c, glow }), o = new THREE.Mesh(g, decalMat()); o.position.set(x, heightAt(x, z) + .07, z); o.scale.set(r * 2, 1, r * 2); o.renderOrder = 1; Z0.add(o); return o; }
-
-// Скелет из нескольких кусков → одна сетка на материал: вдвое меньше вызовов. Склейка общая для всех врагов этого вида
-const fused = {};
-export function fuse(R) {
-  const by = new Map(); for (const o of R.meshes) { if (!o.isSkinnedMesh || !o.visible) continue; const k = o.material === R.m ? 'тело' : 'глаза'; if (!by.has(k)) by.set(k, []); by.get(k).push(o); }
-  for (const [k, L] of by) { if (k === 'глаза') for (const o of L) o.castShadow = false; if (L.length < 2) continue; const id = R.id + k + L.length, a = L[0]; const g = fused[id] ??= (() => { const names = Object.keys(a.geometry.attributes).filter(n => L.every(o => o.geometry.attributes[n])), out = new THREE.BufferGeometry(); let nv = 0, ni = 0; for (const o of L) { nv += o.geometry.attributes.position.count; ni += o.geometry.index.count; } for (const n of names) { const q = a.geometry.attributes[n], w = q.itemSize, arr = new q.array.constructor(nv * w); let h = 0; for (const o of L) { arr.set(o.geometry.attributes[n].array, h); h += o.geometry.attributes[n].array.length; } out.setAttribute(n, new THREE.BufferAttribute(arr, w, q.normalized)); } const I = new (nv > 65535 ? Uint32Array : Uint16Array)(ni); let v = 0, h = 0; for (const o of L) { const x = o.geometry.index.array; for (let i = 0; i < x.length; i++) I[h++] = x[i] + v; v += o.geometry.attributes.position.count; } out.setIndex(new THREE.BufferAttribute(I, 1)); return out; })();
-    const o = new THREE.SkinnedMesh(g, a.material); o.castShadow = k === 'тело'; o.receiveShadow = true; o.frustumCulled = false; o.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4); a.parent.add(o); o.bind(a.skeleton, new THREE.Matrix4()); for (const q of L) q.visible = false; }
-}

@@ -20,21 +20,26 @@ import { X, stoneMat, decalMat, aimCut, flames, motes, mist, water, beam } from 
 import { Kit, shell, trim } from './crypt-art.js';
 import { dress, GEO } from './crypt-rooms.js';
 import { King } from '../bosses/necro.js';
-import { bind, thing, liveMat, fuse, Door, Gate, Bars, Spikes, Saw, Pickup, sigil } from './crypt-live.js';
+import { bind, thing, liveMat, Door, Gate, Bars, Spikes, Saw, Pickup, sigil } from './crypt-live.js';
 
 const PI = Math.PI, H = PI / 2, D = n => 'dungeon/' + n, wait = () => new Promise(r => setTimeout(r));
 let Zc; const FR = new THREE.Frustum(), MX = new THREE.Matrix4(), SP = new THREE.Sphere(); // сама локация
 
+// Виден ли участок: сначала по следу кадра на полу, потом по пирамиде. Если он весь перед камерой, стены в нём опущены, и считать его надо низким
+const BX = new THREE.Box3(), RAY = [0, 1, 2, 3].map(() => new THREE.Vector3()); function seen({ box: b, fy }) {
+  const e = G.camera.position; let x0 = e.x, x1 = e.x, z0 = e.z, z1 = e.z; for (const v of RAY) { const t = v.y < -.05 ? Math.min(60, (b.min.y - e.y) / v.y) : 60, x = e.x + v.x * t, z = e.z + v.z * t; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } if (b.max.x < x0 || b.min.x > x1 || b.max.z < z0 || b.min.z > z1) return false;
+  const c = X.uCutP.value, d = X.uCutD.value; if (Math.max(d.x * b.min.x, d.x * b.max.x) + Math.max(d.y * b.min.z, d.y * b.max.z) - c.x * d.x - c.z * d.y < -1) { BX.copy(b).max.y = Math.min(b.max.y, Math.max(c.y, fy) + 1.9); return FR.intersectsBox(BX); } return FR.intersectsBox(b);
+}
 // ---------- настроение комнат: туман вдали, свет сверху, свет от пола, общий оттенок
 const MOOD = { A: ['#17203a', '#c8d6ff', '#6a7090', 1.9, '#f4f8ff'], B: ['#14131f', '#b8b4d0', '#7a6458', 1.75, '#fffaf4'], C: ['#1c0f14', '#c0a4b4', '#7a4a44', 1.7, '#fff2ee'], D: ['#0e1a30', '#a8bcec', '#5a6a90', 1.8, '#f2f7ff'], E: ['#160f26', '#c0b0e0', '#7a5a58', 1.8, '#fbf5ff'], F: ['#1c1210', '#d0b8a8', '#86604a', 1.8, '#fff7ee'], G: ['#1e1708', '#e0cca0', '#8a7040', 1.7, '#fff8e8'], H: ['#07182a', '#94c0ec', '#3a6a80', 1.8, '#ecf8ff'], I: ['#221c0c', '#f0e2c0', '#9a8658', 1.9, '#fffaf0'], J: ['#0b1c12', '#a8d0ac', '#4a6a48', 1.75, '#f2fff2'], K: ['#1c0a10', '#d0a0a8', '#7a4048', 1.7, '#fff0f0'], M: ['#160a1a', '#c4b0dc', '#6a4a66', 1.95, '#fff4fa'], S: ['#1a1408', '#d8c49a', '#7a6440', 1.7, '#fff9ee'], M2: ['#1a0a2c', '#c49cf0', '#6a3a86', 1.95, '#fbf0ff'], M3: ['#26080f', '#f0a0a8', '#86303c', 1.95, '#fff0ee'] };
 for (const [a, b] of Object.entries({ c: 'D', b: 'D', e: 'E', g: 'G', h: 'F', j: 'H' })) MOOD[a] = MOOD[b]; for (const k in MOOD) if (!MOOD[k].c) MOOD[k] = { c: MOOD[k].filter(v => typeof v === 'string').map(v => new THREE.Color(v)), p: MOOD[k][3] };
 defSky('crypt', [0, 1].map(t => [t, '#0a0c16', '#14131f', '#cdd6ff', 1.3, '#b8b4d0', '#7a6458', 1.75, '#14131f']));
 
-// ---------- бьющаяся утварь. Разбивается ударом меча или кувырком
+// ---------- бьющаяся утварь. Разбивается ударом меча или кувырком. Имена с c_, чтобы не спорить с другими локациями
 const box = (n, s = 1) => () => { const g = prop(D(n)).clone(); if (s !== 1) g.scale(s, s, s); return g; }; MATS.crypt = () => liveMat();
 Object.assign(KIND, {
-  crate: { n: 'Ящик', tool: 'sword', hp: 1, r: .46, give: 'coin', bonus: 0, fx: '#a8713f', cap: 40, cast: false, m: 'crypt', geo: box('box-small', 1.12) }, crateb: { n: 'Большой ящик', tool: 'sword', hp: 1, r: .62, give: 'coin', bonus: 1, fx: '#a8713f', cap: 30, cast: false, m: 'crypt', geo: box('box-large', .92) }, cask: { n: 'Бочонок', tool: 'sword', hp: 1, r: .42, give: 'coin', bonus: 0, fx: '#94603a', cap: 40, cast: false, m: 'crypt', geo: box('barrel-small', 1.15) }, urn: { n: 'Урна', tool: 'sword', hp: 1, r: .4, give: 'coin', bonus: 0, fx: '#c07a50', cap: 50, cast: false, m: 'crypt', geo: () => GEO.urn() },
-  crack: { n: 'Треснувшая стена', tool: 'sword', hp: 3, r: .9, give: 'stone', bonus: 1, fx: '#8f9aa0', cap: 2, cast: false, m: 'crypt', geo: () => { const g = trim('crk', prop(D('wall-cracked')), () => true).clone(); g.attributes.sway.array.fill(1); return g; } },
+  c_crate: { n: 'Ящик', tool: 'sword', hp: 1, r: .46, give: 'coin', bonus: 0, fx: '#a8713f', cap: 40, cast: false, m: 'crypt', geo: box('box-small', 1.12) }, c_crateb: { n: 'Большой ящик', tool: 'sword', hp: 1, r: .62, give: 'coin', bonus: 1, fx: '#a8713f', cap: 30, cast: false, m: 'crypt', geo: box('box-large', .92) }, c_cask: { n: 'Бочонок', tool: 'sword', hp: 1, r: .42, give: 'coin', bonus: 0, fx: '#94603a', cap: 40, cast: false, m: 'crypt', geo: box('barrel-small', 1.15) }, c_urn: { n: 'Урна', tool: 'sword', hp: 1, r: .4, give: 'coin', bonus: 0, fx: '#c07a50', cap: 50, cast: false, m: 'crypt', geo: () => GEO.urn() },
+  c_crack: { n: 'Треснувшая стена', tool: 'sword', hp: 3, r: .9, give: 'stone', bonus: 1, fx: '#8f9aa0', cap: 2, cast: false, m: 'crypt', geo: () => { const g = trim('crk', prop(D('wall-cracked')), () => true).clone(); g.attributes.sway.array.fill(1); const k = g.attributes.color.array; for (let i = 0; i < k.length; i += 4) { k[i] *= .86; k[i + 1] *= .74; k[i + 2] *= .62; } return g; } },
 });
 class Crates extends Field {
   update(dt, x, z) { // рисуем только то, что рядом
@@ -44,7 +49,7 @@ class Crates extends Field {
   matrix(n) { return super.matrix(Object.assign(Object.create(n), { y: n.y + .05 })); }
   kill(n, clock) {
     super.kill(n, clock); const K = KIND[n.kind], y = n.y + .5; burst(n.x, y, n.z, K.fx, 16, 4.4, .15); burst(n.x, y, n.z, '#5a4636', 6, 3, .1); vfx.smoke(n.x, n.y, n.z, { n: 3, s: .5, color: '#8a7c6c', l: .6 }); buzz(12);
-    if (n.kind === 'crack') { Zc.crackCol.off = true; sfx.fall(); quake(.6); this.gone[n.id] = 1e9; vfx.smoke(n.x, n.y + .6, n.z, { n: 9, s: 1.1, color: '#8a8490', v: 2 }); G.ui.toast('За стеной тайник'); return; } if (K.n === 'Урна') sfx.bones(); else sfx.chop();
+    if (n.kind === 'c_crack') { Zc.crackCol.off = true; sfx.fall(); quake(.6); this.gone[n.id] = 1e9; vfx.smoke(n.x, n.y + .6, n.z, { n: 9, s: 1.1, color: '#8a8490', v: 2 }); G.ui.toast('За стеной тайник'); return; } if (K.n === 'Урна') sfx.bones(); else sfx.chop();
     const q = Math.random(); if (q < .16) drop('bone', 1, n.x, n.z); else if (q < .24) drop('bandage', 1, n.x, n.z); else if (q < .28) drop('mpotion', 1, n.x, n.z); else if (q < .3) drop('potion', 1, n.x, n.z);
   }
   smash(n) { drop('coin', 1 + (Math.random() < .4), n.x, n.z, .8); this.kill(n, G.clock); }
@@ -117,16 +122,16 @@ defZone({
     X.uN.value = noiseTex(); const m = stoneMat(), md = decalMat(), kit = new Kit(); bind(g); await shell(kit, () => tick(.45)); wallColliders(cols); dress(kit); for (const c of kit.cols) cols.add(c); const cells = []; for (let k = 22; k < 25; k++) for (let i = 16; i < 19; i++) { cells.push({ x: cx(i), z: cx(k), f: 0, o: ((k - 22) / 3 + (i - 16) * .11) % 1 }); kit.put(GEO.spikeFloor(), cx(i), 0, cx(k), 0, 1, { tint: '#c0b0b0' }); }
     this.saws = [[-9.6, 1.15, 0], [-13.4, 1.35, 2], [-17, 1.5, 4]].map(([z, sp, ph]) => { kit.on(P(new THREE.BoxGeometry(7.4, .05, .3), '#08060a', [0, 0, 0]), 0, z, 0, 1, { y: .055, soft: false }); for (const s of [-1, 1]) kit.on(P(geo.box(7.5, .09, .13, .03), '#4a4350', [0, 0, 0], undefined, undefined, { top: '#8a7f90' }), 0, z + s * .21, 0, 1, { y: .05, soft: false }); return [z, sp, ph]; }); await tick(.55);
     // бьющиеся ящики и урны
-    const F = this.field = new Crates(this); for (const L of Object.values(JUNK)) { const a = L.split(' '); for (let i = 0; i + 3 < a.length; i += 4) F.add(a[i], +a[i + 1], +a[i + 2], +a[i + 3], (i * 1.7) % 6); } const cw = wallOf(5, 20, 's'); this.crack = F.add('crack', cw.x, cw.z, 1, cw.a); this.crackCol = cw.col; F.build(); for (const n of F.list) if (n.kind !== 'crack') kit.soft.push({ x: n.x, z: n.z, r: KIND[n.kind].r * n.s });
+    const F = this.field = new Crates(this); for (const L of Object.values(JUNK)) { const a = L.split(' '); for (let i = 0; i + 3 < a.length; i += 4) F.add('c_' + a[i], +a[i + 1], +a[i + 2], +a[i + 3], (i * 1.7) % 6); } const cw = wallOf(5, 20, 's'); this.crack = F.add('c_crack', cw.x, cw.z, 1, cw.a); this.crackCol = cw.col; F.build(); for (const n of F.list) if (n.kind !== 'c_crack') kit.soft.push({ x: n.x, z: n.z, r: KIND[n.kind].r * n.s });
     for (const [x, z, w] of [[8.4, 25, .7], [-36.3, 8.5, .7], [-32.2, 14.4, .7], [34, 6.3, .7], [19.7, 18.2, .9], [38.4, -19.3, .7], [32.2, -39.4, .9]]) kit.soft.push({ x, z, r: w }); this.parts = kit.build(g, m, md); g.add(flames(kit.fl)); this.lamps.push(...kit.lamps); this.tris = kit.tris; await tick(.68); X.uLM.value = await bakeLight(kit.lm, kit.solid, kit.soft, v => tick(.68 + v * .25)); await tick(.94);
     // подвижное
     this.doors = walls.filter(w => w.t === 'door').map(w => new Door(this, w)); this.gate = new Gate(this, wallOf(17, 16, 'n')); this.barsJ = new Bars(this, wallOf(29, 8, 'n')); this.barsM = new Bars(this, wallOf(17, 8, 'n')); this.spikes = new Spikes(cells); this.saws = this.saws.map(([z, sp, ph]) => new Saw(0, z, 2.75, sp, ph));
     this.book = thing(prop('spellbook-open'), -28, 1.7, 2.8); this.book.scale.setScalar(1.7); this.orb = new THREE.Group(); this.orb.position.set(-28, 2.05, -18.7); const om = this.orbM = new THREE.MeshBasicMaterial({ color: '#ffe9a0', fog: false }); this.orbC = new THREE.Mesh(new THREE.OctahedronGeometry(.24, 0), om); this.orbR = [0, 1].map(i => new THREE.Mesh(new THREE.TorusGeometry(.42 + i * .13, .018, 6, 30), om)); this.orb.add(this.orbC, ...this.orbR); g.add(this.orb);
     this.fog = [[ROOMS.B, .55, '#6a7090', .3], [ROOMS.C, .4, '#8a3a34', .34], [ROOMS.H, .1, '#4a90b8', .3], [ROOMS.J, .5, '#4a9a58', .42], [ROOMS.M, -2.3, '#7a5a9a', .34]].map(([r, y, c, k]) => { const o = mist(r, y, c, k); o.r = r; g.add(o); return o; }); this.pool = { uHero: { value: new THREE.Vector4() } }; const wt = water(ROOMS.H, -.3, this.pool); wt.r = ROOMS.H; g.add(wt); this.fog.push(wt);
-    for (const [r, ...a] of [[ROOMS.A, 0, 2.8, 47, 1.9, 1, 5.5, '#bcd4ff', .5, [.5, .8]], [ROOMS.I, -28, 0, -17.4, 2.1, .8, 5.4, '#ffd88a', .42, [0, -3.2]], [ROOMS.S, -31.4, 0, 12.8, 1.2, .5, 4.6, '#ffd88a', .22, [.4, 0]]]) { const o = beam(...a); o.r = r; g.add(o); this.fog.push(o); }
+    for (const [r, ...a] of [[ROOMS.A, 0, 2.8, 47, 1.9, 1, 5.5, '#bcd4ff', .5, [.5, .8]], [ROOMS.I, -28, 0, -17.4, 2.1, .8, 5.4, '#ffd88a', .3, [0, -2.2]], [ROOMS.S, -31.4, 0, 12.8, 1.2, .5, 4.6, '#ffd88a', .22, [.4, 0]]]) { const o = beam(...a); o.r = r; g.add(o); this.fog.push(o); }
     this.motes = motes(); g.add(this.motes); this.sig = [sigil('rune', 3, 39.6, 1.05, '#58c8ff'), sigil('rune', -3.4, -1.4, 1.05, '#58c8ff')]; this.portal = sigil('sun', 0, -36.4, 1.7, '#bfe4ff', .9);
     // сундуки
-    const chest = (id, x, z, a, kind, loot, o = {}) => { const c = addChest(this, { id: 'crypt:' + id, x, z, a, kind, loot, ...o }); if (o.up) c.g.position.y += o.up; c.g.traverse(q => { if (q.isMesh) { q.material = liveMat(); q.castShadow = false; } }); return c; };
+    const boxM = stoneMat({ color: '#b8b0a8' }), chest = (id, x, z, a, kind, loot, o = {}) => { const c = addChest(this, { id: 'crypt:' + id, x, z, a, kind, loot, ...o }); if (o.up) c.g.position.y += o.up; c.g.traverse(q => { if (q.isMesh) { q.material = boxM; q.castShadow = false; } }); return c; };
     chest('hall', 8.4, 25, -.35, 'chest', { coin: 10, bandage: 2, arrow: 8 }); chest('lib', -36.3, 8.5, H + .5, 'chest', { mpotion: 2, essence: 4, coin: 8 }); chest('secret', -32.2, 14.4, PI, 'chest-gold', { coin: 20, crystal: 3, potion: 1 }); chest('bar', 34, 6.3, -H, 'chest', { ingot: 4, coin: 10, bandage: 2 }); chest('gold', 19.7, 18.2, H, 'chest-large-gold', { coin: 45, crystal: 4, ingot: 4, potion: 1 }, { lock: 'cryptBox', need: 'Нужен ключ. Кто-то в этой комнате его проглотил' }); chest('pool', 38.4, -19.3, -.3, 'chest', { crystal: 3, mpotion: 1, coin: 12 }, { up: .36 }); chest('golem', 32.2, -39.4, 0, 'chest-large', { ingot: 5, coin: 18, potion: 1, bone: 6 });
     this.prize = chest('king', 0, -39.7, 0, 'chest-large-gold', { coin: 40, crystal: 5, essence: 8, ingot: 6, potion: 2 }); this.prizeCol = cols.all[cols.all.length - 1]; this.chests.splice(this.chests.indexOf(this.prize), 1);
     this.boss = new King(this); this.map = { size: HALF * 2, canvas: drawPlan() }; this.last = [0, 46.4]; progress(1);
@@ -151,7 +156,7 @@ defZone({
   update(dt, time) {
     const p = G.player, q = roomAt(p.x, p.z); if (q) { this.last[0] = p.x; this.last[1] = p.z; this.room = q === 'M' && this.boss.on && this.boss.f > 1 ? 'M' + this.boss.f : MOOD[q] ? q : this.room; } else { p.x = this.last[0]; p.z = this.last[1]; } this.mood(1 - Math.exp(-dt * 2.2)); aimCut(damp(X.uCutP.value.y, p.y, 8, dt)); this.motes.u.uH.value = U.uRes.value.y;
     for (const d of this.doors) d.update(dt, p); this.gate.update(dt); this.barsJ.update(dt); this.barsM.update(dt); this.spikes.update(dt, time, p); for (const s of this.saws) s.update(dt, time, p); this.key?.update(dt, time, p); this.box?.update(dt, time, p); for (const o of this.fog) o.visible = roomDist(o.r, p.x, p.z) < 13; for (const k in SQ) SQ[k].update(dt, p);
-    if (p.rolling) this.field.near(p.x, p.z, 2, n => { if (n.kind !== 'crack' && dist2(n.x, n.z, p.x, p.z) < KIND[n.kind].r + .75) this.field.smash(n); }); this.cull(p);
+    if (p.rolling) this.field.near(p.x, p.z, 2, n => { if (n.kind !== 'c_crack' && dist2(n.x, n.z, p.x, p.z) < KIND[n.kind].r + .75) this.field.smash(n); }); this.cull(p);
     // громила: дверь захлопывается, когда герой вошёл
     const J = SQ.J; if (!J.st) J.go1 = J.half = 0; if (J.g?.hp > 0 && !J.go1 && inR('J', 1.6)(p)) { J.go1 = 1; this.barsJ.set(true); sfx.roar(); G.ui.title('Костяной громила', 'Хранитель ключа'); if (J.g.st === 'sleep') { G.cine({ x: J.g.x, z: J.g.z, y: 1.4, dist: 8.5, pitch: .3, yaw: G.cam.yaw, t: 2 }); arise(J.g); } } if (J.g?.hp > 0 && J.g.hp < J.g.max * .5 && !J.half) { J.half = 1; sfx.roar(); J.rise('minion', 28, -31); J.rise('minion', 36.4, -31); }
     const mm = SQ.G.m[0]; if (mm?.hid && mm.st !== 'sleep') bite(mm);
@@ -165,8 +170,8 @@ defZone({
   },
   // Рисуем только участки и врагов в кадре
   cull(p) {
-    const c = G.camera; FR.setFromProjectionMatrix(MX.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)); for (const o of this.parts) o.visible = FR.intersectsBox(o.box);
-    for (const m of mobs) { if (m.R && !m.fz) { m.fz = true; fuse(m.R); } SP.center.set(m.x, m.y + m.alt + 1, m.z); SP.radius = 1.6 + m.D.r; m.g.visible = m.D.boss || FR.intersectsSphere(SP); }
+    const c = G.camera; FR.setFromProjectionMatrix(MX.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)); RAY.forEach((v, i) => v.set(i & 1 ? 1 : -1, i & 2 ? 1 : -1, .5).unproject(c).sub(c.position).normalize()); for (const o of this.parts) o.visible = seen(o);
+    for (const m of mobs) { SP.center.set(m.x, m.y + m.alt + 1, m.z); SP.radius = 1.6 + m.D.r; m.g.visible = m.D.boss || FR.intersectsSphere(SP); }
   },
   // искры факелов и чаш рядом с героем
   live(dt, p) { for (const l of this.lamps) if (Math.abs(l.x - p.x) < 9 && Math.abs(l.z - p.z) < 9 && l.fl > .05 && Math.random() < dt * 2.2) spark(l.x + rand(-.15, .15), l.y - .1, l.z + rand(-.15, .15), l.c, { v: .25, up: 1.5, s: .09, l: 1.1 }); },

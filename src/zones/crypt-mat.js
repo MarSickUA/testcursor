@@ -4,14 +4,14 @@ import { noiseTex } from '../terrain.js';
 import { HALF, LK, floorIx } from './crypt-map.js';
 
 // uCutP: точка, на которую смотрит камера; uCutD: куда смотрит (по земле). Всё, что стоит между ними, опускается
-export const X = { uLM: { value: null }, uN: { value: null }, uCutP: { value: new THREE.Vector3() }, uCutD: { value: new THREE.Vector2(0, -1) }, uMist: { value: new THREE.Vector4(.3, .4, .5, 0) } };
+export const X = { uLM: { value: null }, uN: { value: null }, uCutP: { value: new THREE.Vector3() }, uCutD: { value: new THREE.Vector2(0, -1) }, uMist: { value: new THREE.Vector4(.3, .4, .5, 0) }, uHole: { value: 0 } }; // uHole: выше этого предметы перед героем просвечивают
 // Код модуля лежит в атрибуте sway: вид (0 обычное, 1 стена: сжимается по высоте, 2 навесное: прячется, 3 влажный пол), этаж и центр модуля.
 // Просто 0..3 без остального: отдельный предмет, центр и пол берутся из его матрицы
 export const code = (mode, y, x = 0, z = 0) => mode + 4 * (floorIx(y) + 16 * (clamp(Math.round((x + 51.2) / .4), 0, 255) + 256 * clamp(Math.round((z + 51.2) / .4), 0, 255)));
 export const LOW = .82, cutK = (x, z) => { const c = X.uCutP.value, d = X.uCutD.value, t = clamp(((x - c.x) * d.x + (z - c.z) * d.y + .9) / 2.4); return t * t * (3 - 2 * t); }; // 0: стена опущена, 1: в полный рост
 const CUTF = `uniform vec3 uCutP;uniform vec2 uCutD;float cutH(vec2 q,float f){return max(uCutP.y,f)+mix(${LOW},8.,smoothstep(-.9,1.5,dot(q-uCutP.xz,uCutD)));}`;
 // В заставках камера смотрит почти вдоль пола: тогда опускать нечего, стены стоят в полный рост
-const _d = new THREE.Vector3(); export function aimCut(y) { const c = G.camera, d = c.getWorldDirection(_d), k = clamp((-d.y - .44) / .16), t = k > 0 ? 2.4 + ((y + 1.2 - c.position.y) / d.y - 2.4) * k : 2.4; X.uCutP.value.set(c.position.x + d.x * t, y, c.position.z + d.z * t); const l = Math.hypot(d.x, d.z) || 1; X.uCutD.value.set(d.x / l, d.z / l); }
+const _d = new THREE.Vector3(); export function aimCut(y) { const c = G.camera, d = c.getWorldDirection(_d), k = clamp((-d.y - .44) / .16), t = k > 0 ? 2.4 + ((y + 1.2 - c.position.y) / d.y - 2.4) * k : 2.4; X.uCutP.value.set(c.position.x + d.x * t, y, c.position.z + d.z * t); X.uHole.value = document.body.classList.contains('cine') ? 99 : y + 1.25; const l = Math.hypot(d.x, d.z) || 1; X.uCutD.value.set(d.x / l, d.z / l); }
 
 export function stoneMat(o = {}, extra = '') {
   const m = mat({ fade: true, soft: .2, rim: .7, ...o }), base = m.onBeforeCompile, key = m.customProgramCacheKey();
@@ -30,7 +30,7 @@ export function stoneMat(o = {}, extra = '') {
       wq=instanceMatrix*wq;vWN=mat3(instanceMatrix)*vWN;
       #endif
       wq=modelMatrix*wq;vW=wq.xyz;vWN=normalize(mat3(modelMatrix)*vWN);vRel=vW.y-fl;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uLM,uN;uniform float uTime;uniform vec4 uMist;varying vec3 vW,vWN;varying float vRel,vGl;').replace('#include <opaque_fragment>', `{
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uLM,uN;uniform float uTime;uniform vec4 uMist;uniform float uHole;varying vec3 vW,vWN;varying float vRel,vGl;').replace('vViewPosition.z<uPd-.9', 'vViewPosition.z<uPd-.9&&vW.y>uHole').replace('#include <opaque_fragment>', `{
       vec4 lm=texture2D(uLM,(vW.xz+vWN.xz*.5)*${(1 / (2 * HALF)).toFixed(8)}+.5);float ao=mix(lm.a,1.,smoothstep(.04,1.3,vRel)),up=mix(1.,.1,smoothstep(1.9,4.4,vRel)),fk=1.+.07*sin(uTime*7.+vW.x*.9)*sin(uTime*11.+vW.z*.7);
       float gr=texture2D(uN,vW.xz*.19+vW.y*.11).r;diffuseColor.rgb*=.8+gr*.42;
       vec3 li=lm.rgb*lm.rgb*${LK.toFixed(2)}*fk;outgoingLight=(outgoingLight*mix(up,1.,.2)*(.8+gr*.42)+diffuseColor.rgb*li*up)*ao;
