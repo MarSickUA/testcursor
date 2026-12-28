@@ -154,7 +154,7 @@ defZone({
   },
   mood(k) { const M = MOOD[this.room] || MOOD.B; for (const r of SKY.crypt) { r[2].lerp(M.c[0], k); r[8].copy(r[2]); r[5].lerp(M.c[1], k); r[6].lerp(M.c[2], k); r[7] += (M.p - r[7]) * k; } look.tint.lerp(M.c[3], k); this.motes.u.uK.value.copy(M.c[1]).lerp(M.c[2], .3); },
   update(dt, time) {
-    const p = G.player, q = roomAt(p.x, p.z); if (q) { this.last[0] = p.x; this.last[1] = p.z; this.room = q === 'M' && this.boss.on && this.boss.f > 1 ? 'M' + this.boss.f : MOOD[q] ? q : this.room; } else { p.x = this.last[0]; p.z = this.last[1]; } this.mood(1 - Math.exp(-dt * 2.2)); aimCut(damp(X.uCutP.value.y, p.y, 8, dt)); this.motes.u.uH.value = U.uRes.value.y; if (S.pet && !roomAt(pet.x, pet.z)) { pet.x = p.x; pet.z = p.z; } // волчонок не бегает в толще скалы
+    const p = G.player, q = roomAt(p.x, p.z); if (q) { this.last[0] = p.x; this.last[1] = p.z; this.room = q === 'M' && this.boss.on && this.boss.f > 1 ? 'M' + this.boss.f : MOOD[q] ? q : this.room; } else { p.x = this.last[0]; p.z = this.last[1]; } this.mood(1 - Math.exp(-dt * 2.2)); aimCut(damp(X.uCutP.value.y, p.y, 8, dt)); this.motes.u.uH.value = U.uRes.value.y; if (S.pet) this.leash(dt, p);
     for (const d of this.doors) d.update(dt, p); this.gate.update(dt); this.barsJ.update(dt); this.barsM.update(dt); this.spikes.update(dt, time, p); for (const s of this.saws) s.update(dt, time, p); this.key?.update(dt, time, p); this.box?.update(dt, time, p); for (const o of this.fog) o.visible = roomDist(o.r, p.x, p.z) < 13; for (const k in SQ) SQ[k].update(dt, p);
     if (p.rolling) this.field.near(p.x, p.z, 2, n => { if (n.kind !== 'c_crack' && dist2(n.x, n.z, p.x, p.z) < KIND[n.kind].r + .75) this.field.smash(n); }); this.cull(p);
     // громила: дверь захлопывается, когда герой вошёл
@@ -167,6 +167,11 @@ defZone({
     const h = this.pool.uHero.value, wet = q === 'H'; h.x = p.x; h.y = p.z; h.z = damp(h.z, wet ? .35 + p.v * .13 : 0, 6, dt); if (wet && p.v > 2 && Math.random() < dt * 22) spark(p.x + rand(-.3, .3), -.25, p.z + rand(-.3, .3), '#a8dcff', { v: 1.6, up: 2.4, s: .14, l: .4, g: 9 });
     const sg = S.flags.cryptGate; for (const o of this.sig) { o.visible = !!sg; o.rotation.y += dt * .5; } if (sg && Math.random() < dt * 8) { const o = this.sig[p.z > 20 ? 0 : 1]; if (dist2(o.position.x, o.position.z, p.x, p.z) < 14) spark(o.position.x + rand(-.8, .8), o.position.y + .1, o.position.z + rand(-.8, .8), '#58c8ff', { v: .05, up: 1.3, s: .14, l: 1 }); } if (this.won) { this.portal.rotation.y += dt * .7; if (q === 'M' && Math.random() < dt * 26) { const a = rand(6.28); spark(Math.cos(a) * 1.5, -2.7, -36.4 + Math.sin(a) * 1.5, '#cfeaff', { v: .05, up: 2.6, s: .2, l: 1.1 }); } }
     this.live(dt, p); this.boss?.update(dt, time);
+  },
+  // Волчонок: не бегает в толще скалы и не цепляется за косяки, его чуть сдвигает к середине проёма
+  leash(dt, p) {
+    if (!roomAt(pet.x, pet.z)) { pet.x = p.x; pet.z = p.z; } if (pet.stuck > .06) this.snag = .45; if (!((this.snag -= dt) > 0)) return; let w, b = 2.7; for (const o of walls) if ('arch gate door open'.includes(o.t)) { const d = dist2(o.x, o.z, pet.x, pet.z); if (d < b) { b = d; w = o; } }
+    if (w) { const c = Math.cos(w.a), n = Math.sin(w.a), k = clamp((pet.z - w.z) * n - (pet.x - w.x) * c, -4 * dt, 4 * dt); pet.x += c * k; pet.z -= n * k; }
   },
   // Рисуем только участки и врагов в кадре
   cull(p) {
