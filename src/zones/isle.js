@@ -92,7 +92,7 @@ export const isle = defZone({
     const q = campInteract(p) || placesInteract(p); if (q) return q; if (dist2(LH.x, LH.z, p.x, p.z) < 6.5) { if (S.stage < 3) return { t: 'Маяк: ' + STAGES[S.stage].n.toLowerCase(), f: () => G.ui.lighthouse() }; if (!S.won && !boss()) return { t: 'Вызвать Стража', f: () => G.summon() }; }
     if (dist2(YARD.x, YARD.z + .3, p.x, p.z) < 2.6) return { t: 'Спуститься в склеп', f: () => G.travel('crypt') }; if (dist2(MINE.x, MINE.z + 3.4, p.x, p.z) < 2.6) return { t: 'Войти в шахту', f: () => G.travel('cave') };
   },
-  enter() { spawnT = 1; enterCamp(); if (S.stage === 3 && !S.won) setTimeout(() => Z === isle && G.summon(), 4000); },
+  enter() { spawnT = 1; enterCamp(); }, // Страж сам не приходит: после гибели и загрузки его зовут у маяка, иначе он поднимался бы за сотню метров от героя
   update(dt, time) {
     const u = lh.userData, lit = G.title || S.stage >= 3, p = G.player, n = env.night; u.scaf.visible = !G.title && S.stage < 1; u.gear.visible = G.title || S.stage >= 2; u.gear.rotation.y += dt * .8; u.lamp.material.color.set(lit ? '#fff0b8' : '#3a3a4a').multiplyScalar(lit ? 3 : 1); u.lamp.rotation.y += dt; u.beam.visible = lit; u.beam.rotation.y += dt * .45; u.bm.uniforms.uA.value = .1 + n * .4; if (lit && Math.random() < dt * 14) spark(LH.x, lh.position.y + 14.5, LH.z, '#ffdf90', { v: .5, up: .3, s: 2.6, l: .6 }); updateCamp(dt, time); updateLife(dt, time, p); updatePlaces(dt, time); if (G.title) return; updateDen(); updateBlood();
     if (dist2(p.x, p.z, LH.x, LH.z) < 22) S.seenLight = true;
