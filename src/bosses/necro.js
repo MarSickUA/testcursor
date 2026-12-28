@@ -22,7 +22,7 @@ const V = new THREE.Vector3(), W = new THREE.Vector3(), Q = new THREE.Quaternion
 const glowM = (vs, fs, u, o) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uTime: U.uTime, uN: { value: noiseTex() }, ...u }, vertexShader: vs, fragmentShader: fs + (o?.blending ? END : ADD), ...o });
 
 defMob('necro', {
-  n: 'Король костей', boss: true, rig: 'necromancer', k: 1.55, look: { dis: '#ffe3a0', rim: 2.4, emissive: '#160a24', glowColor: EYE[1] }, c: { ...SKEL, idle: 'Idle_B', walk: ['Idle_B', 1], run: ['Idle_B', 1], hit: ['Hit_A'], die: ['Death_B'] }, hp: 1800, dmg: 20, spd: 2.7, r: .85, h: 2.6, see: 99, range: 4, wind: .8, cd: 1, xp: 0, und: true, heavy: true, fx: '#e8e4d4', zoom: 1.35, res: { ice: .8 },
+  n: 'Король костей', boss: true, rig: 'necromancer', k: 1.55, look: { dis: '#ffe3a0', rim: 2.6, emissive: '#160a24', glowColor: EYE[1] }, c: { ...SKEL, idle: 'Idle_B', walk: ['Idle_B', 1], run: ['Idle_B', 1], hit: ['Hit_A'], die: ['Death_B'] }, hp: 1800, dmg: 20, spd: 2.7, r: .85, h: 2.6, see: 99, range: 4, wind: .8, cd: 1, xp: 0, und: true, heavy: true, fx: '#e8e4d4', zoom: 1.35, res: { ice: .8 },
   loot: [['soul', 1, 1], ['coin', 40, 40], ['crystal', 4, 4], ['potion', 2, 2]], init(m) { K.staff(m.R); }, ai(m, d, dt, time) { K.ai(m, d, dt, time); }, die(m) { K.fall(m); },
 });
 
@@ -31,7 +31,7 @@ const tough = () => { const k = Math.max(...['sword', 'bow', 'staff'].map(k => S
 
 export class King {
   constructor(zone) { // всё, что рисует бой: осколки, кости, лучи, щит и рисунки на полу, по одному вызову
-    K = this; this.zone = zone; const g = this.g = new THREE.Group(); zone.group.add(g); this.B = []; this.L = []; this.sv = []; this.wv = []; this.f = this.eye = 1; this.obst = zone.colliders.all.filter(o => !o.wall && dist2(o.x, o.z, X0, Z0) < R - .3).map(o => ({ x: o.x, z: o.z, r: (o.r ?? Math.min(o.hx, o.hz)) + .12 }));
+    K = this; this.zone = zone; const g = this.g = new THREE.Group(); zone.group.add(g); this.B = []; this.L = []; this.sv = []; this.wv = []; this.f = this.eye = 1; this.obst = zone.colliders.all.filter(o => !o.wall && o !== zone.prizeCol && dist2(o.x, o.z, X0, Z0) < R - .3).map(o => ({ x: o.x, z: o.z, r: (o.r ?? Math.min(o.hx, o.hz)) + .12 }));
     // осколок со шлейфом
     const sh = new THREE.OctahedronGeometry(1, 0).scale(.13, .13, .42), q = new THREE.PlaneGeometry(1, 1).toNonIndexed().rotateX(-PI / 2).scale(.95, 1, 2.3).translate(0, 0, -.72), n0 = sh.attributes.position.count, n = n0 + 6, gb = new THREE.BufferGeometry(), po = new Float32Array(n * 3), uv = new Float32Array(n * 3); po.set(sh.attributes.position.array); po.set(q.attributes.position.array, n0 * 3); for (let j = 0; j < 6; j++) uv.set([q.attributes.uv.getX(j), q.attributes.uv.getY(j), 1], (n0 + j) * 3); gb.setAttribute('position', new THREE.BufferAttribute(po, 3)); gb.setAttribute('w', new THREE.BufferAttribute(uv, 3));
     this.bm = new THREE.InstancedMesh(gb, glowM('attribute vec3 w;varying vec3 v;varying float y;void main(){v=w;y=position.y;gl_Position=projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.);}', 'varying vec3 v;varying float y;uniform vec3 c;void main(){float x=abs(v.x-.5)*2.,h=length((v.xy-vec2(.5,.19))*vec2(1.,2.4));vec3 o=v.z<.5?mix(c,vec3(1.),.62+y*2.)*2.6:c*(pow(max(0.,1.-x),2.4)*smoothstep(1.,.16,v.y)*smoothstep(0.,.2,v.y)*1.25+pow(max(0.,1.-h*2.),2.)*1.5);gl_FragColor=vec4(o,1.);', { c: { value: new THREE.Color(COL[1]) } }), 200); this.bm.renderOrder = 4;
@@ -53,7 +53,7 @@ export class King {
   // Трон снова занят, если король ещё не побеждён
   reset() {
     this.on = this.over = this.shield = this.gone = false; this.m = this.co = this.ray = null; this.f = this.eye = 1; this.B.length = this.L.length = this.wv.length = 0; this.sv = []; this.sigK = 0; this.dropCage(); for (const o of this.fx) o.visible = false;
-    if (S.flags.necro) { this.doll?.dispose(); this.doll = null; return; } if (!this.doll) { const D = this.doll = new Rig('necromancer', { scale: 1.55, rim: 1.6 }); this.staff(D); D.loop('Sit_Chair_Idle', { fade: 0, speed: .5 }); D.obj.position.set(X0, -1.86, -43.32); this.g.add(D.obj); D.update(.01); } this.doll.obj.visible = true; this.doll.gm.color.set('#1c3038');
+    if (S.flags.necro) { this.doll?.dispose(); this.doll = null; return; } if (!this.doll) { const D = this.doll = new Rig('necromancer', { scale: 1.55, rim: 2.6 }); this.staff(D); D.loop('Sit_Chair_Idle', { fade: 0, speed: .5 }); D.obj.position.set(X0, -1.86, -43.32); this.g.add(D.obj); D.update(.01); } this.doll.obj.visible = true; this.doll.gm.color.set('#1c3038');
   }
   puff(x, z, n = 9) { const y = heightAt(x, z); vfx.smoke(x, y + .3, z, { n, s: 1.5, color: '#1a1026', l: .8, up: 1.5, v: 1.5 }); spark(x, y + 1.2, z, COL[this.f], { n: 26, v: 3, up: 2.4, s: .34, l: .7, spread: .6 }); }
 

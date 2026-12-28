@@ -134,6 +134,7 @@ defZone({
     const boxM = stoneMat({ color: '#b8b0a8' }), chest = (id, x, z, a, kind, loot, o = {}) => { const c = addChest(this, { id: 'crypt:' + id, x, z, a, kind, loot, ...o }); if (o.up) c.g.position.y += o.up; c.g.traverse(q => { if (q.isMesh) { q.material = boxM; q.castShadow = false; } }); return c; };
     chest('hall', 8.4, 25, -.35, 'chest', { coin: 10, bandage: 2, arrow: 8 }); chest('lib', -36.3, 8.5, H + .5, 'chest', { mpotion: 2, essence: 4, coin: 8 }); chest('secret', -32.2, 14.4, PI, 'chest-gold', { coin: 20, crystal: 3, potion: 1 }); chest('bar', 34, 6.3, -H, 'chest', { ingot: 4, coin: 10, bandage: 2 }); chest('gold', 19.7, 18.2, H, 'chest-large-gold', { coin: 45, crystal: 4, ingot: 4, potion: 1 }, { lock: 'cryptBox', need: 'Нужен ключ. Кто-то в этой комнате его проглотил' }); chest('pool', 38.4, -19.3, -.3, 'chest', { crystal: 3, mpotion: 1, coin: 12 }, { up: .36 }); chest('golem', 32.2, -39.4, 0, 'chest-large', { ingot: 5, coin: 18, potion: 1, bone: 6 });
     this.prize = chest('king', 0, -39.7, 0, 'chest-large-gold', { coin: 40, crystal: 5, essence: 8, ingot: 6, potion: 2 }); this.prizeCol = cols.all[cols.all.length - 1]; this.chests.splice(this.chests.indexOf(this.prize), 1);
+    const w = mimicMake().g; w.visible = false; g.add(w); // шейдеры мимика тоже готовятся под заставкой
     this.boss = new King(this); this.map = { size: HALF * 2, canvas: drawPlan() }; this.last = [0, 46.4]; progress(1);
   },
   enter(at) {
