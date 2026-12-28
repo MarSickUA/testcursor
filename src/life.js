@@ -7,14 +7,14 @@ import { spark } from './fx.js';
 import { env } from './sky.js';
 
 const PI = Math.PI, TAU = PI * 2, W = '#ffffff';
-// Детали с метками: [[p(...), ...], (x, y, z) => [a, b]], по метке шейдер знает, что двигать
-const body = L => { const g = merge(L.flatMap(q => q[0])), P = g.attributes.position, A = new Float32Array(P.count * 2); let i = 0; for (const [Q, f] of L) for (const k of Q) for (let n = k.attributes.position.count; n--; i++) A.set(f ? f(P.getX(i), P.getY(i), P.getZ(i)) : [0, 0], i * 2); g.setAttribute('tag', new THREE.BufferAttribute(A, 2)); g.deleteAttribute('sway'); return g; };
+// Детали с метками: [[p(...), ...], (x, y, z) => [a, b, c]]: по a и b шейдер знает, что двигать, c = доля оттенка экземпляра
+const body = L => { const g = merge(L.flatMap(q => q[0])), P = g.attributes.position, A = new Float32Array(P.count * 3); let i = 0; for (const [Q, f] of L) for (const k of Q) for (let n = k.attributes.position.count; n--; i++) { const [a, b, c = 1] = f ? f(P.getX(i), P.getY(i), P.getZ(i)) : [0, 0]; A.set([a, b, c], i * 3); } g.setAttribute('tag', new THREE.BufferAttribute(A, 3)); g.deleteAttribute('sway'); return g; };
 // Плоская деталь из ряда точек [x, y, z] веером, c: цвет каждой точки
 const fan = (P, C) => { const g = new THREE.BufferGeometry(), a = [], c = [], q = new THREE.Color(); for (let i = 1; i < P.length - 1; i++) for (const k of [0, i, i + 1]) { a.push(...P[k]); q.set(Array.isArray(C) ? C[k] : C); c.push(q.r, q.g, q.b, 1); } g.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); g.computeVertexNormals(); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 4)); g.setAttribute('sway', new THREE.Float32BufferAttribute(new Float32Array(a.length / 3), 1)); return g; };
 const GEO = [
   // птица клювом по +z, размах 1.4 м; метка крыла: доля размаха со знаком
   () => { const ws = s => { const K = [[0, .12, -.14], [.36, .15, -.13], [.72, .06, -.14], [1, -.13, -.17]], L = []; for (let i = 0; i < 3; i++) { const [k0, a0, b0] = K[i], [k1, a1, b1] = K[i + 1], c = i < 2 ? '#c2ccd6' : '#59616b', e = i < 1 ? '#c2ccd6' : i < 2 ? '#8a939e' : '#1c2026'; L.push(fan([[k0 * s, 0, a0], [k0 * s, 0, b0], [k1 * s, 0, b1], [k1 * s, 0, a1]], [c, '#e8edf2', i > 1 ? '#1c2026' : '#d5dce4', e])); } return L; };
-    return body([[[p(geo.sph(.5, 7, 5), W, [0, 0, 0], [0, 0, 0], [.2, .2, .58]), p(geo.sph(.088, 6, 4), W, [0, .062, .29]), p(geo.cone(.03, .13, 4), '#ff9a2a', [0, .045, .41], [PI / 2, 0, 0]), p(geo.cone(.12, .28, 3), '#e8ecf0', [0, .015, -.36], [-PI / 2, 0, 0], [1, 1, .12]), ...[-1, 1].map(s => p(geo.oct(.018), '#14161c', [s * .062, .082, .335]))], (x, y, z) => [0, z > .2 ? 1 : 0]], [[...ws(1), ...ws(-1)], x => [x, 0]]]); },
+    return body([[[p(geo.sph(.5, 6, 5), W, [0, 0, 0], [0, 0, 0], [.21, .21, .56])], (x, y) => [0, 0, y > -.012 ? 1 : .12]], [[p(geo.sph(.092, 6, 4), W, [0, .066, .28])], (x, y) => [0, 1, y > .04 ? 1 : .3]], [[p(geo.cone(.03, .13, 4), '#ff9a2a', [0, .045, .40], [PI / 2, 0, 0]), ...[-1, 1].map(s => p(geo.oct(.02), '#14161c', [s * .064, .086, .325]))], () => [0, 1, 0]], [[fan([[0, .03, -.18], [-.10, .02, -.45], [0, .035, -.49], [.10, .02, -.45]], ['#cfd6dd', '#cfd6dd', '#9aa4ae', '#cfd6dd'])], () => [0, 0, 1]], [[...ws(1), ...ws(-1)], x => [x, 0, 1]]]); },
   // бабочка: крыло складывается вокруг оси z
   () => body([[[...[1, -1].flatMap(s => [fan([[0, 0, 0], [s * .10, 0, .115], [s * .135, 0, .06], [s * .085, 0, -.01]], [W, '#2a2024', '#2a2024', W]), fan([[0, 0, 0], [s * .085, 0, -.01], [s * .09, 0, -.07], [s * .04, 0, -.10]], [W, W, '#2a2024', '#fff2c8'])]), p(geo.cone(.012, .14, 3), '#2a2024', [0, 0, 0], [PI / 2, 0, 0])]]]),
   // рыба: метка растёт к хвосту
@@ -27,9 +27,9 @@ const GEO = [
   ]),
 ];
 // ip: место и размер; ir: курс, наклон носа, крен, фаза; ic: цвет и состояние (птица: размах взмаха, −1 крылья сложены; краб: бежит)
-const POSE = `attribute vec4 ip,ir,ic;attribute vec2 tag;uniform float uK,uTime;
+const POSE = `attribute vec4 ip,ir,ic;attribute vec3 tag;uniform float uK,uTime;
 void pose(out vec3 w,out vec3 n){ vec3 p=position;n=normal; float k=abs(tag.x),sd=sign(tag.x);
-  if(uK<.5){ if(k>.0005){ float fo=max(-ic.a,0.),am=max(ic.a,0.),an=sin(ir.w-k*.9)*am*.95*(.35+.65*k)+.14+.10*k; vec3 q=vec3(sd*(.06+k*.64*cos(an)),.02+k*.64*sin(an),p.z),f=vec3(sd*(.112-.05*k),.075-.045*k+p.z*.25*(1.-k),.10-k*.48+p.z*.46*(1.-k*.7)); p=mix(q,f,fo); n=normalize(mix(vec3(-sd*sin(an),cos(an),0.),vec3(sd,.5,0.),fo)); } }
+  if(uK<.5){ float sm=1.-step(.58,ip.w); vec3 fat=vec3(1.+.3*sm,1.+.3*sm,1.-.3*sm); if(k<=.0005) p*=fat; else { float fo=max(-ic.a,0.),am=max(ic.a,0.),an=sin(ir.w-k*.9)*am*.95*(.35+.65*k)+.14+.10*k; vec3 q=vec3(sd*(.06+k*.64*cos(an)),.02+k*.64*sin(an),p.z),f=vec3(sd*(.112-.05*k),.075-.045*k+p.z*.25*(1.-k),.10-k*.48+p.z*.46*(1.-k*.7))*fat; p=mix(q,f,fo); n=normalize(mix(vec3(-sd*sin(an),cos(an),0.),vec3(sd,.5,0.),fo)); } }
   else if(uK<1.5){ float an=abs(sin(ir.w))*1.45-.12; k=abs(p.x);sd=sign(p.x); p.x=sd*k*cos(an);p.y+=k*sin(an); n=vec3(-sd*sin(an),cos(an),0.); }
   else if(uK<2.5) p.x+=sin(ir.w+p.z*5.5)*(.015+.11*tag.x*tag.x);
   else if(tag.x>.5){ float t=ir.w+tag.x*2.6; p.y+=max(0.,sin(t))*.10*tag.y*ic.a; p.x+=cos(t)*.07*tag.y*ic.a; } else if(tag.x<-.5) p.y+=(sin(uTime*2.2+ir.w*.1+sign(p.x)*1.4)*.03+.04)*(1.+ic.a);
@@ -39,7 +39,7 @@ class Swarm {
     const src = GEO[k](), g = new THREE.InstancedBufferGeometry(); for (const a in src.attributes) g.setAttribute(a, src.attributes[a]); for (const a of ['ip', 'ir', 'ic']) { const q = this[a] = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); q.setUsage(THREE.DynamicDrawUsage); g.setAttribute(a, q); } g.instanceCount = 0;
     const o = this.o = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...litUniforms(), uK: { value: k } }, lights: true, vertexColors: true, side: THREE.DoubleSide, vertexShader: `#include <common>
       ${POSE}${G_CLOUD}${G_SHV}${G_LIT}varying vec3 vC,vP;
-      void main(){ vec3 w,N;pose(w,N); vec3 V=normalize(cameraPosition-w); if(dot(N,V)<0.) N=-N; float sh=cloudSh(ip.xz)*sunSh(ip.xyz+vec3(0.,.25,0.),1.5); vC=color.rgb*ic.rgb*litAt(w,N,.45,sh)*(uK>.5&&uK<1.5?1.35:1.); vP=w; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
+      void main(){ vec3 w,N;pose(w,N); vec3 V=normalize(cameraPosition-w); if(dot(N,V)<0.) N=-N; float sh=cloudSh(ip.xz)*sunSh(ip.xyz+vec3(0.,.25,0.),1.5); vC=color.rgb*mix(vec3(1.),ic.rgb,tag.z)*litAt(w,N,.45,sh)*(uK>.5&&uK<1.5?1.35:1.); vP=w; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
       fragmentShader: `varying vec3 vC,vP;${FOG}\nvoid main(){gl_FragColor=vec4(applyFog(vC,vP-cameraPosition,cameraPosition.y),1.);${OUT}}` }));
     o.name = 'живность:' + name; o.frustumCulled = false; o.receiveShadow = true; o.visible = false; this.max = max; this.n = 0; zone.group.add(o);
     if (cast) { o.castShadow = true; o.customDepthMaterial = new THREE.ShaderMaterial({ uniforms: { uK: { value: k }, uTime: U.uTime }, side: THREE.DoubleSide, vertexShader: `#include <common>\n${POSE}varying vec2 z;void main(){vec3 w,N;pose(w,N);gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);z=gl_Position.zw;}`, fragmentShader: '#include <common>\n#include <packing>\nvarying vec2 z;void main(){gl_FragColor=packDepthToRGBA(.5*z.x/z.y+.5);}' }); }
@@ -89,10 +89,11 @@ export function updateLife(dt, time, P) {
   // стайки на земле: клюют, прыгают, а от бегущего героя взлетают
   if (flying > .01) for (const f of flocks) {
     const d = dist2(f.x, f.z, fx, fz); if (f.st === 2) { if (d > 40 || (f.t -= dt) < 0 && d > 24 && !seen(f.x, 2, f.z, 5)) settle(f); continue; } if (d > 46) { if (f.st) f.st = 2; continue; }
+    if (!f.st && !seen(f.x, f.B[0].y, f.z, 3.5)) continue;
     if (!f.st && !G.title && dist2(f.x, f.z, P.x, P.z) < 4.2 + Math.min(4.5, hv * .6)) { f.st = 1; f.t = 0; for (const b of f.B) { const a = Math.atan2(b.x - P.x, b.z - P.z) + rand(-.55, .55), v = rand(4.5, 7); b.vx = Math.sin(a) * v; b.vz = Math.cos(a) * v; b.vy = rand(2.8, 4.4); b.dl = rand(.3); } for (let i = 0; i < 5; i++) spark(f.x + rand(-1, 1), T.heightAt(f.x, f.z) + .3, f.z + rand(-1, 1), f.beach ? '#fff7e0' : '#dfe8b0', { v: 1, up: 1, s: .13, l: .8 }); }
     if (f.st && (f.t += dt) > 4.6) { f.st = 2; f.t = 30; continue; }
     for (let i = 0; i < f.B.length * few; i++) { const b = f.B[i], S = f.s * (.85 + b.k * .3) * flying;
-      if (f.st && f.t > b.dl) { b.vy = damp(b.vy, 1.1, .9, dt); b.x += b.vx * dt; b.z += b.vz * dt; b.y += b.vy * dt; const w = f.beach ? 17 : 34; birds.add(b.x, b.y, b.z, S * smooth(4.6, 3.6, f.t), Math.atan2(b.vx, b.vz) + Math.sin(time * 1.7 + b.k * 9) * .2, .3, Math.sin(time * 2.3 + b.k * 7) * .3, time * w + b.k * 9, b.c, smooth(0, .15, f.t - b.dl)); continue; }
+      if (f.st && f.t > b.dl) { b.vy = damp(b.vy, 1.1, .9, dt); b.x += b.vx * dt; b.z += b.vz * dt; b.y += b.vy * dt; const w = f.beach ? 17 : 34; if (seen(b.x, b.y, b.z, 1.2)) birds.add(b.x, b.y, b.z, S * smooth(4.6, 3.6, f.t), Math.atan2(b.vx, b.vz) + Math.sin(time * 1.7 + b.k * 9) * .2, .3, Math.sin(time * 2.3 + b.k * 7) * .3, time * w + b.k * 9, b.c, smooth(0, .15, f.t - b.dl)); continue; }
       if ((b.t -= dt) < 0) { b.act = Math.random() < .55 ? 1 : 2; b.t = b.act === 1 ? rand(.5, 1.6) : .28; if (b.act === 2) { b.yaw += rand(-1.3, 1.3); if (dist2(b.x, b.z, f.x, f.z) > 2.2) b.yaw = Math.atan2(f.x - b.x, f.z - b.z); } } let y = 0, pt = -.08; if (b.act === 1) pt = -.55 * Math.max(0, Math.sin(b.t * 9)) - .05; else if (b.act === 2) { y = Math.sin(b.t / .28 * PI) * .16; b.x += Math.sin(b.yaw) * dt * 1.6; b.z += Math.cos(b.yaw) * dt * 1.6; if (b.t < dt * 1.5) { b.act = 0; b.t = rand(.4, 2.5); } }
       b.y = T.heightAt(b.x, b.z); birds.add(b.x, b.y + S * .13 + y, b.z, S, b.yaw, pt, 0, 0, b.c, -1); } }
   birds.end();

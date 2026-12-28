@@ -1,12 +1,12 @@
-// Трава целиком на видеокарте: квадраты по 3 м, рисуются только те, что видит камера. Вблизи травинка из трёх треугольников, вдали из одного и реже
+// Трава целиком на видеокарте: квадраты по 3 м, рисуются только те, что видит камера. Вблизи травинка из трёх треугольников, подальше из одного, вдали ещё и реже
 import { THREE, G, U, FOG, rng } from './core.js';
 import { G_CLOUD, G_WIND, G_SHV, G_LIT, OUT, litUniforms, initNatureTex } from './nature-mat.js';
 import { view, seen, onView } from './nature-view.js';
 
-const CS = 3, N0 = 400, FAR = .3, R1 = 15, R2 = 54, MAX = [90, 700]; let near, far, gu, T = null, busy = null, den = 1;
+const CS = 3, N0 = 400, FAR = .3, R0 = 9.5, R1 = 15, R2 = 50, MAX = [60, 90, 640], NB = [N0, N0, N0 * FAR | 0]; let near, mid, far, gu, T = null, busy = null, den = 1;
 // Травинки отсортированы по «живучести»: чем дальше от камеры, тем меньше их остаётся, поэтому границ между подробностями не видно
 function patch(lod, B) {
-  const g = new THREE.InstancedBufferGeometry(), S = lod ? [[-1, 0], [1, 0], [0, 1]] : [[-1, 0], [1, 0], [-.72, .5], [.72, .5], [0, 1]], n = lod ? N0 * FAR | 0 : N0, P = [], A = [], I = [];
+  const g = new THREE.InstancedBufferGeometry(), S = lod ? [[-1, 0], [1, 0], [0, 1]] : [[-1, 0], [1, 0], [-.72, .5], [.72, .5], [0, 1]], n = NB[lod], P = [], A = [], I = [];
   for (let i = 0; i < n; i++) { const k = i * S.length; for (const [s, t] of S) { P.push(s, t, 0); A.push(...B[i]); } if (lod) I.push(k, k + 1, k + 2); else I.push(k, k + 1, k + 2, k + 2, k + 1, k + 3, k + 2, k + 3, k + 4); }
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('bl', new THREE.Float32BufferAttribute(A, 4)); g.setIndex(I); const c = new THREE.InstancedBufferAttribute(new Float32Array(MAX[lod] * 2), 2); c.setUsage(THREE.DynamicDrawUsage); g.setAttribute('pc', c); g.instanceCount = 0; g.per = lod ? 3 : 9; g.n = n; return g;
 }
@@ -35,19 +35,19 @@ export function initGrass() {
       #endif
       vP=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
     fragmentShader: `varying vec3 vC,vP;${FOG}\nvoid main(){gl_FragColor=vec4(applyFog(vC,vP-cameraPosition,cameraPosition.y),1.);${OUT}}` });
-  const mk = lod => { const x = new THREE.Mesh(patch(lod, B), m); x.name = 'трава:' + (lod ? 'вдали' : 'вблизи'); x.frustumCulled = false; x.receiveShadow = true; x.visible = false; G.scene.add(x); return x; }; near = mk(0); far = mk(1); G.grass = near; onView(cull);
+  const mk = lod => { const x = new THREE.Mesh(patch(lod, B), m); x.name = 'трава:' + ['вблизи', 'рядом', 'вдали'][lod]; x.frustumCulled = false; x.receiveShadow = true; x.visible = false; G.scene.add(x); return x; }; near = mk(0); mid = mk(1); far = mk(2); G.grass = near; onView(cull);
 }
 // Квадраты в кадре: ближние подробные, дальние простые
 function cull() {
-  if (!T) return; const r = Math.ceil(R2 / CS), x0 = Math.floor(view.x / CS), z0 = Math.floor(view.z / CS), a = near.geometry.attributes.pc, b = far.geometry.attributes.pc, h = T.size / CS / 2 | 0, w = h * 2 + 1; let n = 0, f = 0;
+  if (!T) return; const r = Math.ceil(R2 / CS), x0 = Math.floor(view.x / CS), z0 = Math.floor(view.z / CS), L = [near, mid, far], A = L.map(m => m.geometry.attributes.pc), N = [0, 0, 0], h = T.size / CS / 2 | 0, w = h * 2 + 1;
   for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const cx = x0 + i, cz = z0 + j; if (cx < -h || cz < -h || cx >= h || cz >= h) continue; const k = (cz + h) * w + cx + h; if (!busy[k * 2]) continue; const X = (cx + .5) * CS, Z = (cz + .5) * CS, Y = busy[k * 2 + 1], d = Math.hypot(X - view.x, Y - view.y, Z - view.z); if (d > R2 || !seen(X, Y, Z, 2.8)) continue;
-    if (d < R1 + 1.5 && n < MAX[0]) a.setXY(n++, cx, cz); else if (f < MAX[1]) b.setXY(f++, cx, cz); }
-  for (const [m, c, at] of [[near, n, a], [far, f, b]]) { m.visible = c > 0; m.geometry.instanceCount = c; at.clearUpdateRanges(); at.addUpdateRange(0, c * 2); at.needsUpdate = true; }
+    const l = d < R0 && N[0] < MAX[0] ? 0 : d < R1 + 1.5 && N[1] < MAX[1] ? 1 : 2; if (N[l] < MAX[l]) A[l].setXY(N[l]++, cx, cz); }
+  L.forEach((m, i) => { const c = N[i], at = A[i]; m.visible = c > 0; m.geometry.instanceCount = c; at.clearUpdateRanges(); at.addUpdateRange(0, c * 2); at.needsUpdate = true; });
 }
 // k: высота травы, 1 = обычная. null прячет
 export function setGrass(terrain, k = 1) {
-  T = terrain || null; near.visible = far.visible = false; if (!T) return; gu.uHt.value = T.hTex; gu.uMap.value = T.map; gu.uW.value = T.wmap; gu.uSz.value = T.size; gu.uNc.value = T.n; gu.uK.value = k;
+  T = terrain || null; near.visible = mid.visible = far.visible = false; if (!T) return; gu.uHt.value = T.hTex; gu.uMap.value = T.map; gu.uW.value = T.wmap; gu.uSz.value = T.size; gu.uNc.value = T.n; gu.uK.value = k;
   busy = T.busy; if (!busy) { const h = T.size / CS / 2 | 0, w = h * 2 + 1; busy = T.busy = new Float32Array(w * w * 2); for (let j = -h; j < h; j++) for (let i = -h; i < h; i++) { const o = ((j + h) * w + i + h) * 2; let m = 0; if (T.mask) for (const a of [0, .33, .67, 1]) for (const b of [0, .33, .67, 1]) { const x = (i + a) * CS, z = (j + b) * CS; m = Math.max(m, T.mask(x, z, T.heightAt(x, z), T.slopeAt(x, z)), T.wp[(Math.min(T.ts - 1, (z + T.half) / T.size * T.ts | 0) * T.ts + Math.min(T.ts - 1, (x + T.half) / T.size * T.ts | 0)) * 4] / 255 - .5); } busy[o] = m > .05 ? 1 : 0; busy[o + 1] = T.heightAt((i + .5) * CS, (j + .5) * CS); } }
 }
 export function updateGrass(px, py, pz) { gu.uPl.value.set(px, py, pz); }
-export const grassAmount = f => { if (!near) return; den = f < 1 ? .62 : 1; gu.uDen.value = den; near.geometry.setDrawRange(0, Math.ceil(N0 * Math.min(1, den * 1.14)) * 9); far.geometry.setDrawRange(0, Math.ceil(N0 * FAR * Math.min(1, den * 1.14)) * 3); };
+export const grassAmount = f => { if (!near) return; den = f < 1 ? .62 : 1; gu.uDen.value = den; [near, mid, far].forEach((m, i) => m.geometry.setDrawRange(0, Math.ceil(NB[i] * Math.min(1, den * 1.14)) * m.geometry.per)); };

@@ -5,11 +5,20 @@ import { webTex } from './nature-tex.js';
 import { env } from './sky.js';
 
 let w, u, T = null, late = 0, blank;
-// Круглая сетка: у камеры клетки по полметра, к горизонту всё крупнее
+// Круглая сетка: у камеры клетки по полметра, к горизонту всё крупнее. Треугольники лежат дольками по кругу, рисуется только то, что в кадре
+const S = 104; let per;
 function disc() {
-  const P = [0, 0, 0], I = [], S = 104, R = []; let r = .5; while (r < 60) { R.push(r); r += Math.max(.55, r * .058); } R.push(75, 110, 180, 330, 660); R.forEach((q, j) => { for (let i = 0; i < S; i++) { const a = (i + (j % 2) * .5) / S * Math.PI * 2; P.push(Math.cos(a) * q, 0, Math.sin(a) * q); } });
-  for (let i = 0; i < S; i++) I.push(0, 1 + (i + 1) % S, 1 + i); for (let j = 1; j < R.length; j++) for (let i = 0; i < S; i++) { const o = j % 2, a = 1 + (j - 1) * S + i, b = 1 + (j - 1) * S + (i + 1) % S, c = 1 + j * S + i, d = 1 + j * S + (i + 1) % S; if (o) I.push(a, b, c, b, d, c); else I.push(a, b, d, a, d, c); }
+  const P = [0, 0, 0], I = [], R = []; let r = .5; while (r < 60) { R.push(r); r += Math.max(.55, r * .058); } R.push(75, 110, 180, 330, 660); R.forEach((q, j) => { for (let i = 0; i < S; i++) { const a = (i + (j % 2) * .5) / S * Math.PI * 2; P.push(Math.cos(a) * q, 0, Math.sin(a) * q); } });
+  for (let n = 0; n < S * 2; n++) { const i = n % S; I.push(0, 1 + (i + 1) % S, 1 + i); for (let j = 1; j < R.length; j++) { const o = j % 2, a = 1 + (j - 1) * S + i, b = 1 + (j - 1) * S + (i + 1) % S, c = 1 + j * S + i, d = 1 + j * S + (i + 1) % S; if (o) I.push(a, b, c, b, d, c); else I.push(a, b, d, a, d, c); } } per = I.length / S / 2;
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); return g;
+}
+// Дольки моря в кадре: углы кадра, что смотрят ниже горизонта, задают крайние направления
+const _d = [0, 1, 2, 3].map(() => new THREE.Vector3());
+function wedge(cam) {
+  const E = cam.matrixWorld.elements, M = cam.projectionMatrix.elements, Z = -E[9], f = Math.atan2(-E[10], -E[8]); w.position.set(E[12], 0, E[14]); w.updateMatrixWorld(); let lo = 9, hi = -9; const go = (x, z) => { let a = Math.atan2(z, x) - f; a -= Math.round(a / 6.2832) * 6.2832; lo = Math.min(lo, a); hi = Math.max(hi, a); };
+  if (Z < 0 && Math.abs(-M[0] * E[1] + M[8] * Z) < -Z * 1.08 && Math.abs(-M[5] * E[5] + M[9] * Z) < -Z * 1.08) { lo = -4; hi = 4; } // камера видит точку прямо под собой
+  else { _d.forEach((d, i) => d.set(i === 0 || i === 3 ? -1 : 1, i < 2 ? -1 : 1, .5).applyMatrix4(cam.projectionMatrixInverse).transformDirection(cam.matrixWorld)); _d.forEach((a, i) => { const b = _d[(i + 1) % 4]; if (a.y < 0) go(a.x, a.z); if (a.y < 0 !== b.y < 0) { const t = a.y / (a.y - b.y); go(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t); } }); }
+  const n = Math.min(S, Math.max(0, Math.ceil((hi - lo) / 6.2832 * S) + 6)), i = ((Math.floor((f + lo) / 6.2832 * S) - 3) % S + S) % S; w.geometry.setDrawRange((n < S ? i : 0) * per, n * per);
 }
 // Уровень воды: общее дыхание прибоя и мелкая волна. s: сколько метров до берега
 const G_SEA = `float swash(vec2 p,float n){return .055*sin(uTime*.85+n*7.)+.035*sin(uTime*.47+n*13.+p.x*.05);}
@@ -44,7 +53,7 @@ export function initWater() {
       float al=max(smoothstep(0.,.05,d)*mix(.34,.965,smoothstep(.05,2.3,d)),foam*.95*smoothstep(.0,.012,d)); al=mix(al,1.,clamp(fr*.9+dot(shine,vec3(.2)),0.,1.)*smoothstep(0.,.2,d));
       float f=smoothstep(uFogR.x*1.5,max(uFogR.y*2.4,120.),l); al=mix(al,1.,smoothstep(0.,.5,f)); c=mix(c,hz,f*f*(3.-2.*f)); vec3 hs=applyFog(c,dv,cameraPosition.y); c=mix(c,hs,.35+.65*smoothstep(.05,.032,1./(1.+uFogR.y*.12)));
       gl_FragColor=vec4(c,al);${OUT}}` });
-  w = new THREE.Mesh(disc(), m); w.name = 'море'; w.renderOrder = 2; w.frustumCulled = false; w.visible = false; G.scene.add(w); G.water = w;
+  w = new THREE.Mesh(disc(), m); w.name = 'море'; w.onBeforeRender = (r, s, cam) => wedge(cam); w.renderOrder = 2; w.frustumCulled = false; w.visible = false; G.scene.add(w); G.water = w;
 }
 // Карта пены 512×512: где над водой торчат сваи, лодка, обломки и камни. Режем сетки локации плоскостью воды и рисуем расстояние до среза
 function foamMap(T) {
@@ -59,6 +68,6 @@ function foamMap(T) {
 export function setWater(terrain, colors = ['#74ecdf', '#1fa4d2', '#0f5da0']) { w.visible = !!terrain; T = terrain; if (!terrain) return; late = 0; u.uFo.value = terrain.foam || blank; u.uH.value = terrain.hTex; u.uHalf.value = terrain.half; u.uNc.value = terrain.n; u.c1.value.set(colors[0]); u.c2.value.set(colors[1]); u.c3.value.set(colors[2]); }
 export function updateWater() {
   if (!w.visible) return; if (T && !T.foam && (T.stones || ++late > 4)) u.uFo.value = T.foam = foamMap(T); // камни у воды известны, когда расставлены украшения
-  w.position.set(G.camera.position.x, 0, G.camera.position.z); u.uSc.value.copy(env.sunColor).multiplyScalar(env.light * (1 - env.cloud * .8)); u.uAmb.value.copy(env.skyLight).multiplyScalar(.35 + env.light * .7);
+  u.uSc.value.copy(env.sunColor).multiplyScalar(env.light * (1 - env.cloud * .8)); u.uAmb.value.copy(env.skyLight).multiplyScalar(.35 + env.light * .7);
   const p = G.player; if (p && !G.title && T) { const h = T.heightAt(p.x, p.z); u.uMe.value.set(p.x, p.z, h < .02 && p.y < .3 ? Math.min(1, (.02 - h) * 8) : 0, 0); } else u.uMe.value.z = 0;
 }

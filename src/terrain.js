@@ -88,10 +88,11 @@ export class Terrain {
         // тропа: рваный край, под травой тень, местами камешки
         float dw=smoothstep(.34,.58,w.a*1.08+(n2.b-.5)*.75-(gs-.5)*.28),pb=smoothstep(.22,.5,g1.g)*smoothstep(.52,.66,n1.a+(n2.a-.5)*.3); vec3 dc=uDirt*(.76+g2.b*.18+(n1.a-.5)*.45+(n2.b-.5)*.30)*mix(1.,.86,smoothstep(.75,.4,w.a)); dc=mix(dc,vec3(.44,.40,.38)*(.42+g1.g*.85),pb*.85);
         col=mix(col*(1.-.28*smoothstep(.02,.36,w.a)),dc,dw);
-        // скала: слои по высоте, сколы с трёх сторон, поэтому ничего не тянется
-        float rk=smoothstep(.22,.62,w.b+(n2.r-.5)*.5+(n1.g-.5)*.3); if(rk>.01){ vec3 b=nn*nn;b*=b;b/=b.x+b.y+b.z; float ra=texture2D(uGr,q*.19).a*b.y+texture2D(uGr,vW.zy*.19).a*b.x+texture2D(uGr,vW.xy*.19).a*b.z;
-          float ly=vW.y*1.25+(n1.r-.5)*2.4+(n1.g-.5)*.9,L=fract(ly),hs=fract(sin(floor(ly)*12.9898)*43758.5),st=(.80+hs*.36)*(1.-.45*smoothstep(.17,.0,L))*(1.+.32*smoothstep(.78,.96,L)); float steep=smoothstep(.93,.74,nn.y);
-          vec3 rc=c*(.50+ra*.95)*mix(1.,st,steep)*mix(vec3(.84,.88,1.04),vec3(1.12,1.03,.92),ra); col=mix(col,rc,rk); }
+        // скала: пологие уступы по высоте, крупные сколы с трёх сторон, поэтому ничего не тянется; снег и мох ложатся гладко
+        float rk=smoothstep(.22,.62,w.b+(n2.r-.5)*.5+(n1.g-.5)*.3); if(rk>.01){ vec3 b=nn*nn;b*=b;b/=b.x+b.y+b.z; vec2 ks=vec2(.075,.13); float ra=texture2D(uGr,q*.11).a*b.y+texture2D(uGr,vW.zy*ks).a*b.x+texture2D(uGr,vW.xy*ks+.4).a*b.z; ra=max(ra,.30+n1.b*.16);
+          float steep=smoothstep(.95,.78,nn.y),ly=vW.y*.62+(texture2D(uNz,q*.023+vW.y*.006).r-.5)*2.6+(ra-.6)*.55+(n1.r-.5)*.22,L=fract(ly),e=fwidth(ly)*1.2,hs=fract(sin(floor(ly)*12.9898)*43758.5),lip=smoothstep(.72,1.,L)*(1.-smoothstep(1.-e,1.,L)),und=1.-smoothstep(0.,.42,L);
+          float soft=max(smoothstep(.42,.62,min(c.r,min(c.g,c.b))),smoothstep(.0,.07,c.g-max(c.r,c.b)*1.04)); vec3 rc=c*(.56+ra*.82)*mix(1.,(.90+hs*.20)*(1.-.40*und)*(1.+.30*lip),steep)*mix(vec3(.84,.88,1.05),vec3(1.12,1.03,.92),clamp(ra*1.3-.25,0.,1.));
+          rc=mix(rc,c*mix(vec3(.80,.88,1.02),vec3(1.05,1.05,1.03),smoothstep(.3,.7,n1.a*.6+n2.b*.4)),soft*(1.-steep*.75)); col=mix(col,rc,rk); }
         col*=1.-vAo.x*vec3(.50,.42,.34);
         // мокрый песок у воды и сырая земля в дождь
         float hw=vW.y+(n1.r-.5)*.22,ws=smoothstep(.40,.13,hw)*sa,rain=uWet*(1.-smoothstep(-.1,-.3,vW.y)); col*=1.-.36*ws; col*=1.-rain*mix(.26,.50,clamp(dw+sa+rk,0.,1.));

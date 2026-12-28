@@ -21,7 +21,7 @@ export const KIND = {
 };
 // Локации могут добавить свои виды: Object.assign(KIND, {...}) и геометрию в NODE_GEO или geo: () => BufferGeometry
 // tree: всё, что качается на ветру и целиком исчезает перед камерой (геометрия merge() подходит); herb: мелочь в тени деревьев; rock, cliff: камень со слоями и мхом
-export const MATS = { tree: () => floraMat(), herb: () => floraMat({ herb: true, see: .6 }), rock: () => rockMat(), ore: () => rockMat({ moss: .3 }), cliff: () => rockMat({ layer: 1.5 }), pebble: () => rockMat({ moss: .5, fade: false }), crystal: () => crystalMat() };
+export const MATS = { tree: () => floraMat(), herb: () => floraMat({ herb: true, see: .6 }), rock: () => rockMat(), ore: () => rockMat({ moss: .3 }), cliff: () => rockMat({ layer: 1.5 }), pebble: () => rockMat({ moss: .5 }), crystal: () => crystalMat() };
 const mats = {}, geos = {}, getMat = m => mats[m] ??= MATS[m](), depth = () => mats.depth ??= floraDepth(); let felled = null;
 // Геометрия и материал вида. Сразу после kill() отдаёт точную копию срубленного дерева: облик, оттенок и поворот (для падения в fx.js)
 export const kindGeo = k => { if (felled?.kind === k) { const n = felled; felled = null; if (LOOKS[n.look]) return fallGeo(n); } return geos[k] ??= (KIND[k].geo || NODE_GEO[k])(); };
@@ -36,10 +36,10 @@ const active = [], cullAll = cam => { for (const f of active) if (f.zone.group.v
 
 export class Field {
   // key: где в сохранении лежат срубленные ('' у первого острова)
-  constructor(zone) { this.zone = zone; this.list = []; this.hash = new Map(); this.shaking = []; this.cells = new Map(); this.bk = {}; this.sb = {}; this.fades = new Set(); this.need = true; this.last = [0, 0, 0, 0, 0, 0, 0, 0, 0]; this.ready = this.dec = false; }
+  constructor(zone) { this.zone = zone; this.list = []; this.hash = new Map(); this.vh = new Map(); this.shaking = []; this.cells = new Map(); this.bk = {}; this.sb = {}; this.fades = new Set(); this.need = true; this.last = [0, 0, 0, 0, 0, 0, 0, 0, 0]; this.ready = this.dec = false; }
   get gone() { return this.zone.id === 'isle' ? S.gone : (S.goneZ[this.zone.id] ??= {}); }
   add(kind, x, z, s = 1, rot = 0) { const n = { id: this.list.length, kind, x, z, y: this.zone.heightAt(x, z), s, rot, hp: KIND[kind].hp, alive: true, sh: 0, cut: 0 }; this.list.push(n); const k = hk(x, z); if (!this.hash.has(k)) this.hash.set(k, []); this.hash.get(k).push(n); if (this.ready) this.dress(n); return n; }
-  near(x, z, r, f) { for (let a = x - r; a < x + r + 8; a += 8) for (let b = z - r; b < z + r + 8; b += 8) { const l = this.hash.get(hk(a, b)); if (l) for (const n of l) if (n.alive) f(n); } }
+  near(x, z, r, f, H = this.hash) { for (let a = x - r; a < x + r + 8; a += 8) for (let b = z - r; b < z + r + 8; b += 8) { const l = H.get(hk(a, b)); if (l) for (const n of l) if (n.alive) f(n); } }
   build() { for (const n of this.list) this.dress(n); this.ready = true; if (!active.includes(this)) active.push(this); onView(cullAll); this.shade(); }
   // Облик узла: свой из LOOKS или геометрия и материал вида, если вид добавила локация
   dress(n) {
@@ -49,6 +49,7 @@ export class Field {
   // Украшение: рисуется, но в list не попадает, игра о нём не знает
   deco1(o) { o.alive = o.deco = true; o.cut = o.sh = 0; o.vx = o.vy = 1; this.place(o, LOOKS[o.look]); }
   place(n, L) {
+    if (L.veil) { const k = hk(n.x, n.z), l = this.vh.get(k); if (l) l.push(n); else this.vh.set(k, [n]); }
     n.L = L; n.m = this.matrix(n).toArray(); const b = n.b = this.bucket(n.look); b.cap++; if (L.as) this.bucket(L.as[0]).cap++;
     const k = Math.floor(n.x / CS) * 4096 + Math.floor(n.z / CS); let c = this.cells.get(k); if (!c) this.cells.set(k, c = { x: (Math.floor(n.x / CS) + .5) * CS, z: (Math.floor(n.z / CS) + .5) * CS, y: n.y, r: 0, d: 0, sh: 0, L: [] }); c.L.push(n); c.r = Math.max(c.r, Math.hypot(n.x - c.x, n.y - c.y + L.cy * n.s, n.z - c.z) + L.cr * n.s); c.d = Math.max(c.d, L.d); if (L.sh) c.sh = 1; this.need = true;
   }
@@ -85,11 +86,11 @@ export class Field {
     felled = null; if (this.shaking.length) this.shaking = this.shaking.filter(n => { n.sh = Math.max(0, n.sh - dt); if (n.grow < 1) n.grow = Math.min(1, n.grow + dt); n.m = this.matrix(n).toArray(); if (n.im && n.alive) { const a = n.im.instanceMatrix; setM(a.array, n.slot * 16, n.m, n.k); a.addUpdateRange(n.slot * 16, 16); a.needsUpdate = true; } return n.sh > 0 || n.grow < 1; });
     if (!G.title && dt > 0) this.clearView(dt, x, z);
   }
-  // Крона между камерой и героем растворяется целиком и плавно, тень и низ ствола остаются
+  // Крона или скала между камерой и героем растворяется целиком и плавно, тень и низ ствола остаются
   clearView(dt, x, z) {
     const c = G.camera.position, q = G.player, y = q && dist2(q.x, q.z, x, z) < 3 ? q.y + 1 : this.zone.heightAt(x, z) + 1.5, dx = x - c.x, dy = y - c.y, dz = z - c.z, l2 = dx * dx + dy * dy + dz * dz || 1; this.near((x + c.x) / 2, (z + c.z) / 2, Math.sqrt(l2) * .5 + 3.5, n => {
-      const L = n.L; if (L.m !== 'tree' || L.cr < 1.5) return; const s = n.s * n.vx, X = n.x - c.x, Z = n.z - c.z, t = clamp((X * dx + Z * dz) / (dx * dx + dz * dz || 1)), h = (c.y + dy * t - n.y) / (n.s * n.vy), [lo, hi, R, cone] = L.veil, d = Math.hypot(X - dx * t, Z - dz * t);
-      const r = (cone ? R * clamp(1.08 - (h - lo) / (hi - lo)) : R) * s, own = Math.hypot(X, Z, c.y - clamp(c.y, n.y + lo * n.s, n.y + hi * n.s * n.vy)); n.want = Math.max(t < .985 && h > lo - .5 && h < hi ? 1 - smooth(r + .1, r + .7, d) : 0, 1 - smooth(1.7, 2.6, own - (cone ? .4 : R * .6) * s)); if (n.want > .01) this.fades.add(n); });
+      const L = n.L, s = n.s * n.vx, X = n.x - c.x, Z = n.z - c.z, t = clamp((X * dx + Z * dz) / (dx * dx + dz * dz || 1)), h = (c.y + dy * t - n.y) / (n.s * n.vy), [lo, hi, R, cone] = L.veil, d = Math.hypot(X - dx * t, Z - dz * t);
+      const r = (cone ? R * clamp(1.08 - (h - lo) / (hi - lo)) : R) * s, own = Math.hypot(X, Z, c.y - clamp(c.y, n.y + lo * n.s, n.y + hi * n.s * n.vy)); n.want = Math.max(t < .985 && h > lo - .5 && h < hi ? 1 - smooth(r + .1, r + .7, d) : 0, 1 - smooth(1.7, 2.6, own - (cone ? .4 : R * .6) * s)); if (n.want > .01) this.fades.add(n); }, this.vh);
     for (const n of this.fades) { const w = n.want || 0; n.off = w > .45 ? 1 : w < .15 ? 0 : n.off || 0; n.cut = damp(n.cut, n.off, 9, dt); n.want = 0; if (n.cut < .03 && !n.off) { n.cut = 0; this.fades.delete(n); } else if (n.cut > .97) n.cut = 1; if (n.im && n.alive) { const f = n.im.fx; f.array[n.slot * 4 + 1] = n.cut; f.addUpdateRange(n.slot * 4, 4); f.needsUpdate = true; } }
   }
   dirty() { this.need = true; }
