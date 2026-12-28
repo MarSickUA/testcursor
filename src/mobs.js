@@ -3,9 +3,9 @@ import { THREE, G, U, clamp, damp, angDiff, rand, pick, dist2, smooth } from './
 import { Z, heightAt, blocked } from './zone.js';
 import { MOB_MODEL } from './models.js';
 import { Rig, rigReady } from './rig.js';
-import { S, perk, bonus } from './data.js';
+import { S, perk, bonus, maxMp } from './data.js';
 import { collide, hurtBuild, builds } from './builds.js';
-import { burst, spark, text, drop, buzz, quake } from './fx.js';
+import { burst, spark, text, drop, buzz, quake, ring } from './fx.js';
 import { vfx } from './vfx.js';
 import { shoot, afflicted } from './combat.js';
 import { sfx } from './audio.js';
@@ -19,7 +19,7 @@ export const FLY = { idle: 'Flying', walk: ['Flying', 3], run: ['Flying', 5], hi
 const A = (c, i, o) => ({ c, i, ...o });
 
 // hp, dmg, spd: очевидно; r: радиус тела; h: рост; see: с какого расстояния замечает; range: откуда бьёт; wind: замах, с; cd: пауза; lunge: рывок при ударе, м/с
-// proc: своя модель из MOB_MODEL или make(m) → {g: группа, b: тело, m: материал}; anim(m, dt, time, w: замах 0..1, h: удар 0..1): своё движение такой модели
+// proc: своя модель из MOB_MODEL или make(m) → {g: группа, b: тело, m: материал}; anim(m, dt, time, w: замах 0..1, h: удар 0..1): своё движение такой модели; pose(m, dt): довернуть кости rig после клипа
 // ai: ключ из AI или функция (m, d, dt); c: движения; atk: удары; und: нежить; weak/res: множители урона по стихиям; loot: [предмет, от, до]
 export const MOBS = {
   slime: { n: 'Жижа', proc: 'slime', hp: 26, dmg: 9, spd: 2.6, r: .55, h: .9, see: 9, range: 1.5, wind: .5, cd: 1.5, lunge: 7, xp: 9, fx: '#5fe0a0', loot: [['fiber', 1, 2], ['berry', 0, 2]] },
@@ -29,7 +29,7 @@ export const MOBS = {
   deer: { n: 'Олениха', rig: 'deer', c: BEAST, ai: 'prey', hp: 26, dmg: 0, spd: 7, r: .5, h: 1.6, see: 9, xp: 8, fx: '#b07a4a', loot: [['meat', 1, 3], ['hide', 1, 2]] },
   stag: { n: 'Олень', rig: 'stag', c: BEAST, ai: 'melee', calm: true, atk: [A('Attack_Headbutt', .5), A('Attack_Kick', .5)], hp: 70, dmg: 15, spd: 6.4, r: .6, h: 2, see: 0, range: 2.4, wind: .5, cd: 1.7, lunge: 8, xp: 18, fx: '#a8764a', loot: [['meat', 2, 3], ['hide', 2, 3]] },
   fox: { n: 'Лиса', rig: 'fox', k: .8, c: BEAST, ai: 'prey', hp: 14, dmg: 0, spd: 7.6, r: .35, h: .7, see: 8, xp: 5, fx: '#e07a32', loot: [['hide', 1, 1]] },
-  bat: { n: 'Нетопырь', rig: 'bat', k: .62, look: { tint: '#6a5a8a' }, c: FLY, ai: 'fly', atk: [A('Attack', .4)], hp: 24, dmg: 9, spd: 5.4, r: .5, h: 1, alt: 1.7, see: 14, range: 1.9, wind: .38, cd: 1.6, xp: 11, fx: '#6b5a90', loot: [['essence', 0, 1]] },
+  bat: { n: 'Нетопырь', rig: 'bat', k: .62, look: { tint: new THREE.Color(3.4, 2.5, 4), emissive: '#1c1036', rim: 2.6 }, c: FLY, ai: 'fly', atk: [A('Attack', .4)], hp: 24, dmg: 9, spd: 5.4, r: .5, h: 1, alt: 1.7, see: 14, range: 1.9, wind: .38, cd: 1.6, xp: 11, fx: '#6b5a90', loot: [['essence', 0, 1]] },
   minion: { n: 'Скелет', rig: 'minion', c: SKEL, atk: [A('Melee_1H_Attack_Chop', .6), A('Melee_1H_Attack_Slice_Diagonal', .42)], arm: { r: 'skeleton-blade' }, hp: 38, dmg: 11, spd: 3.4, r: .45, h: 1.5, see: 16, range: 2, wind: .55, cd: 1.4, lunge: 5, xp: 16, und: true, fx: '#e8e4d4', loot: [['bone', 0, 2], ['coin', 0, 2]] },
   skelrogue: { n: 'Скелет-лазутчик', rig: 'skelrogue', c: { ...SKEL, idle: 'Idle_B', walk: HUM.walk }, atk: [A('Melee_Dualwield_Attack_Slice', .55), A('Melee_1H_Attack_Stab', .4)], arm: { r: 'skeleton-dagger', l: 'skeleton-dagger' }, hp: 44, dmg: 13, spd: 5, r: .45, h: 1.6, see: 17, range: 2.1, wind: .38, cd: 1.1, lunge: 9, xp: 22, und: true, fx: '#d8d4e4', loot: [['bone', 1, 2], ['coin', 1, 3]] },
   skelwar: { n: 'Скелет-воин', rig: 'skelwar', c: { ...SKEL, idle: 'Idle_A', walk: HUM.walk }, atk: [A('Melee_1H_Attack_Chop', .6), A('Melee_1H_Attack_Slice_Horizontal', .28)], arm: { r: 'skeleton-axe', l: 'skeleton-shield-large-a' }, guard: .35, hp: 88, dmg: 17, spd: 3.2, r: .55, h: 1.8, see: 17, range: 2.3, wind: .62, cd: 1.6, lunge: 6, xp: 34, und: true, fx: '#d8d4cc', loot: [['bone', 1, 3], ['coin', 1, 4], ['ingot', 0, 1]] },
@@ -41,11 +41,21 @@ export const mobs = []; let bars;
 export const boss = () => mobs.find(m => m.D.boss);
 export const count = k => mobs.reduce((n, m) => n + (m.k === k && m.hp > 0), 0);
 
-// o: {elite, rise: вылезает из земли, sleep: лежит, пока не подойдёшь, hp, dmg: множители, rot, home:[x,z]}
+// Особые враги с третьего дня: одно свойство, свой цвет, вдвое больше добычи
+export const ELITE = {
+  fury: { n: 'Ярость', c: '#ff5a3a', spd: 1.35, cd: .6 },
+  stone: { n: 'Каменная шкура', c: '#d8cfc0', spd: .85, hp: 1.7, heavy: true },
+  flame: { n: 'Пламя', c: '#ff9a2e', die(m) { const { x, z } = m; ring(x, z, 2.9, 1, '#ff3b30', () => { G.blast(x, z, 2.9, m.dmg * 1.5, 'meteor'); }); } },
+  frost: { n: 'Стужа', c: '#8fe4ff', hit() { G.player.slowT = 1.7; burst(G.player.x, G.player.y + 1, G.player.z, '#cdf4ff', 12, 3, .12); sfx.freeze(); } },
+  leech: { n: 'Жажда крови', c: '#ff4a7a', hit(m) { const n = Math.min(m.max - m.hp, m.max * .22); if (n > 1) { m.hp += n; text(m.x, mid(m) + 1, m.z, '+' + Math.round(n), 'heal'); spark(m.x, mid(m), m.z, '#ff4a7a', { n: 14, v: 1, up: 1.6, s: .24 }); } } },
+};
+// o: {elite: true или имя из ELITE, rise: вылезает из земли, sleep: лежит, пока не подойдёшь, hp, dmg: множители, rot, home:[x,z]}
 export function spawnMob(k, x, z, o = {}) {
-  const D = MOBS[k]; if (D.rig && !rigReady(D.rig)) return null; const day = Math.min(S.day - 1, 12), e = o.elite ? 1 : 0, hp = D.hp * (D.boss ? 1 : 1 + day * .07) * (1 + e * 1.3) * (o.hp || 1);
-  const m = { k, D, x, z, y: heightAt(x, z), alt: D.alt || 0, rot: o.rot ?? rand(6.28), hp, max: hp, dmg: D.dmg * (D.boss ? 1 : 1 + day * .05) * (1 + e * .3) * (o.dmg || 1), st: o.rise ? 'rise' : o.sleep ? 'sleep' : 'idle', t: rand(2), cd: rand(.3, 1.2), ph: rand(6), hx: o.home?.[0] ?? x, hz: o.home?.[1] ?? z, flash: 0, kx: 0, kz: 0, grow: o.rise || D.boss ? 1 : 0, tx: x, tz: z, stuck: 0, v: 0, elite: !!e, sc: (D.k || 1) * (1 + e * .22), stf: {}, o };
-  if (D.rig) { const L = D.look || {}; m.R = new Rig(D.rig, { ...L, ...(o.look || {}), scale: m.sc, ...(e ? { emissive: '#3a0a0a', rim: 2.4 } : {}) }); m.g = m.R.obj; const c = D.c; for (const s in D.arm || {}) m.R.hold(s, D.arm[s]); if (o.rise && c.rise && m.R.has(c.rise)) { m.R.loop(c.idle); m.t = 0; m.riseT = m.R.shot(c.rise, { fade: 0, speed: 1.25 }); vfx.smoke(x, m.y + .1, z, { n: 7, s: 1.1, color: '#6d5a44', up: .8 }); burst(x, m.y + .1, z, '#7a6248', 14, 3.4, .13); } else { m.R.loop(D.sleep && o.sleep ? D.sleep : c.idle); if (o.rise) m.st = 'idle'; } D.init?.(m); }
+  let D = MOBS[k]; if (D.rig && !rigReady(D.rig)) return null; const day = Math.min(S.day - 1, 12), e = o.elite || o.elite === undefined && !D.boss && D.dmg && !D.calm && S.day > 2 && Math.random() < Math.min(.15, (S.day - 2) * .03 + (Z.outdoor ? 0 : .04)) ? 1 : 0, mod = e ? ELITE[o.elite] || pick(Object.values(ELITE)) : null; if (mod) D = { ...D, spd: D.spd * (mod.spd || 1), cd: D.cd * (mod.cd || 1), heavy: D.heavy || mod.heavy };
+  // первый остров крепчает вместе с оружием героя: иначе после склепа волки падают от одного удара
+  const gl = Z.id === 'isle' && !D.boss && D.dmg ? Math.max(0, Math.max(S.gear.sword, S.gear.bow, S.gear.staff) - 1) : 0, hp = D.hp * (1 + gl * .32 + gl * gl * .05) * (D.boss ? 1 : 1 + day * .07) * (1 + e * 1.3) * (mod?.hp || 1) * (o.hp || 1);
+  const m = { k, D, x, z, y: heightAt(x, z), alt: D.alt || 0, rot: o.rot ?? rand(6.28), hp, max: hp, dmg: D.dmg * (1 + gl * .12) * (D.boss ? 1 : 1 + day * .05) * (1 + e * .3) * (o.dmg || 1), st: o.rise ? 'rise' : o.sleep ? 'sleep' : 'idle', t: rand(2), cd: rand(.3, 1.2), ph: rand(6), hx: o.home?.[0] ?? x, hz: o.home?.[1] ?? z, flash: 0, kx: 0, kz: 0, grow: o.rise || D.boss ? 1 : 0, tx: x, tz: z, stuck: 0, v: 0, elite: !!e, mod, sc: (D.k || 1) * (1 + e * .22), stf: {}, o };
+  if (D.rig) { const L = D.look || {}; m.R = new Rig(D.rig, { ...L, ...(o.look || {}), scale: m.sc, ...(e ? { emissive: '#' + new THREE.Color(mod.c).multiplyScalar(.2).getHexString(), rim: 2.6 } : {}) }); m.g = m.R.obj; const c = D.c; for (const s in D.arm || {}) m.R.hold(s, D.arm[s]); if (o.rise && c.rise && m.R.has(c.rise)) { m.R.loop(c.idle); m.t = 0; m.riseT = m.R.shot(c.rise, { fade: 0, speed: 1.25 }); vfx.smoke(x, m.y + .1, z, { n: 7, s: 1.1, color: '#6d5a44', up: .8 }); burst(x, m.y + .1, z, '#7a6248', 14, 3.4, .13); } else { m.R.loop(D.sleep && o.sleep ? D.sleep : c.idle); if (o.rise) m.st = 'idle'; } D.init?.(m); }
   else { m.M = (D.make || MOB_MODEL[D.proc])(m); m.g = m.M.g; m.st = o.sleep ? 'sleep' : 'idle'; D.init?.(m); }
   m.g.position.set(x, m.y + m.alt, z); m.g.rotation.y = m.rot; G.scene.add(m.g); mobs.push(m); return m;
 }
@@ -57,15 +67,15 @@ export const mid = m => m.y + m.alt + m.D.h * (m.elite ? .6 : .5);
 export function hitMob(m, dmg, dx = 0, dz = 0, crit = false, { el, kb = 1, quiet } = {}) {
   if (m.hp <= 0 || m.st === 'rise' && m.t < .35 || m.immune) return 0; const D = m.D; let mul = (el && D.weak?.[el]) || 1; if (el && D.res?.[el]) mul *= D.res[el]; if (el === 'light' && D.und) mul *= 2; dmg *= mul;
   if (D.guard && !quiet && m.st !== 'wind' && m.st !== 'stun' && !el && Math.random() < D.guard && Math.abs(angDiff(m.rot, Math.atan2(-dx, -dz))) < 1.1) { m.R.shot('Melee_Block_Hit', { speed: 1.4 }); text(m.x, mid(m) + .8, m.z, 'Блок', 'block'); sfx.mine(); spark(m.x - dx * .5, mid(m), m.z - dz * .5, '#ffe9b0', { n: 8, v: 3, s: .16, l: .3 }); m.kx += dx * 3; m.kz += dz * 3; wake(m); return 0; }
-  m.hp -= dmg; m.shown = 5; wake(m); if (m.R) m.R.hit(quiet ? '#ff9a4a' : '#fff', quiet ? .05 : .1); else m.flash = .12; const k = (D.boss ? .25 : D.heavy ? .8 : m.elite ? 2.5 : 5.5) * kb; m.kx += dx * k; m.kz += dz * k;
+  m.hp -= dmg; m.shown = 5; wake(m); if (m.R) m.R.hit(quiet ? '#ff9a4a' : '#fff', quiet ? .05 : .1, D.boss ? .26 : .55); else m.flash = .12; const k = (D.boss ? .25 : D.heavy ? .8 : m.elite ? 2.5 : 5.5) * kb; m.kx += dx * k; m.kz += dz * k;
   text(m.x, mid(m) + D.h * .45 + .2, m.z, Math.max(1, Math.round(dmg)), quiet ? 'dot' : (crit ? 'crit' : '') + (el ? ' ' + el : '')); if (!quiet) { burst(m.x, mid(m), m.z, D.fx, crit ? 12 : 7, 4); crit ? sfx.crit() : sfx.hit(); if (!D.boss && !D.heavy && m.st !== 'stun') { if (m.st === 'wind' && Math.random() < (crit ? .9 : .45)) { m.st = 'chase'; m.cd = Math.max(m.cd, .5); } if (m.R && m.st !== 'wind' && m.st !== 'hit') m.R.shot(pick(D.c.hit), { speed: 1.5, fade: .04, upper: !!D.c.hit[0].startsWith('Hit_') && m.R.M.lib === 'anim' }); } }
   if (m.hp <= 0) die(m, dx, dz); return dmg;
 }
-function wake(m) { m.aggro = 14; if (m.st === 'sleep') { m.st = 'chase'; m.R?.stopShot(); } if (m.D.pack) for (const o of mobs) if (o.k === m.k && o !== m && dist2(o.x, o.z, m.x, m.z) < 14) o.aggro = Math.max(o.aggro || 0, 10); }
+function wake(m) { if (m.mod && !m.told) { m.told = true; text(m.x, mid(m) + 1.4, m.z, m.mod.n, 'elite'); } m.aggro = 14; if (m.st === 'sleep') { m.st = 'chase'; m.R?.stopShot(); } if (m.D.pack) for (const o of mobs) if (o.k === m.k && o !== m && dist2(o.x, o.z, m.x, m.z) < 14) o.aggro = Math.max(o.aggro || 0, 10); }
 function die(m) {
   const D = m.D; m.hp = 0; m.st = 'dead'; m.t = 0; S.stats.kills++; S.stats.k[m.k] = (S.stats.k[m.k] || 0) + 1; D.boss ? sfx.roar() : sfx.die(); buzz(D.boss ? 300 : 20); if (m.R) m.dieT = m.R.shot(pick(D.c.die), { hold: true, fade: .06, speed: D.boss ? .8 : 1.3 }); else m.dieT = .1; m.M && burst(m.x, mid(m), m.z, D.fx, 16, 5, .13);
   for (const [i, a, b] of D.loot || []) { let n = Math.round(rand(a - .49, b + .49) * (m.elite ? 2 : 1)) + (Math.random() < (perk('luck') + bonus('luck')) * .25 ? 1 : 0); while (n > 0) { const q = i === 'coin' ? Math.min(n, 3) : 1; drop(i, q, m.x, m.z); n -= q; } }
-  G.addXp(D.xp * (m.elite ? 2.5 : 1)); D.die?.(m); G.onKill?.(m);
+  if (m.mod) { drop('coin', 3, m.x, m.z); m.mod.die?.(m); } S.mp = Math.min(maxMp(), S.mp + 4); G.onKill?.(m); G.addXp(D.xp * (m.elite ? 2.5 : 1)); D.die?.(m); G.onKill?.(m);
 }
 
 // ---------- движение
@@ -125,6 +135,7 @@ export function updateMobs(dt, time) {
     if (!mobs.includes(m)) continue;
     if (m.alt < 2.5) for (const o of mobs) if (o !== m && o.hp > 0 && o.alt < 2.5) { const q = dist2(o.x, o.z, m.x, m.z), r = o.D.r + D.r; if (q < r && q > .01) { const w = D.boss || D.heavy && !o.D.heavy ? .05 : .3; m.x += (m.x - o.x) / q * (r - q) * w; m.z += (m.z - o.z) / q * (r - q) * w; } }
     for (const b of builds) if (b.d.k === 'spikes' && m.alt < .5 && dist2(b.d.x, b.d.z, m.x, m.z) < 1 + D.r * .3 && (m.sp = (m.sp || 0) - dt) < 0) { m.sp = .7; hitMob(m, 13, 0, 0); b.d.hp -= 5; if (b.d.hp <= 0) { hurtBuild(b, 1); break; } }
+    if (m.mod && d < 30 && Math.random() < dt * 9) spark(m.x + rand(-.5, .5) * D.r * 2, m.y + m.alt + rand(.2, 1) * D.h, m.z + rand(-.5, .5) * D.r * 2, m.mod.c, { v: .2, up: .9, s: .2, l: .7 });
     if (m.R) animRig(m, dt, d); else animProc(m, dt, time);
   }
   drawBars();
@@ -135,11 +146,11 @@ function animRig(m, dt, d) {
   const R = m.R, c = m.D.c, sp = Math.abs(m.v); m.y = damp(m.y, heightAt(m.x, m.z), 14, dt); m.g.position.set(m.x, m.y + m.alt, m.z); m.g.rotation.y = m.rot; if (m.grow < 1) m.g.scale.setScalar(m.grow); else m.g.scale.setScalar(1);
   if (m.st !== 'sleep' && m.st !== 'rise') { if (sp > .2) { const w = sp > (m.D.runAt || 2.4) ? c.run : c.walk; R.loop(w[0], { speed: clamp(sp / w[1] / Math.max(.7, m.sc) * (m.v < 0 ? -1 : 1), -2.2, 2.4), fade: .16, sync: true }); } else R.loop(m.eat && c.eat && m.st === 'idle' ? c.eat : c.idle, { fade: .22 }); }
   if (m.st === 'wind') { const k = clamp(m.t / m.w); R.fc.set('#ff3a20'); R.flash = 0; R.m.emissive.set('#ff3a20').multiplyScalar(smooth(.3, 1, k) * .5); }
-  const far = d > 34; if (far && (m.sk = !m.sk)) { m.lag = (m.lag || 0) + dt; return; } const e = m.st === 'wind' ? R.m.emissive.clone() : null; R.update((dt + (m.lag || 0)) * (m.frozen > 0 ? .02 : Math.max(.35, m.slow ?? 1))); m.lag = 0; if (e && R.flash <= 0) R.m.emissive.copy(e); if (m.frozen > 0) R.m.emissive.set('#3aa0e0').multiplyScalar(.7); else if (m.stf.ice > 0 && R.flash <= 0) R.m.emissive.set('#2a7ac0').multiplyScalar(.35);
+  const far = d > 34; if (far && (m.sk = !m.sk)) { m.lag = (m.lag || 0) + dt; return; } const e = m.st === 'wind' ? R.m.emissive.clone() : null; R.update((dt + (m.lag || 0)) * (m.frozen > 0 ? .02 : Math.max(.35, m.slow ?? 1))); m.D.pose?.(m, dt); m.lag = 0; if (e && R.flash <= 0) R.m.emissive.copy(e); if (m.frozen > 0) R.m.emissive.set('#3aa0e0').multiplyScalar(.7); else if (m.stf.ice > 0 && R.flash <= 0) R.m.emissive.set('#2a7ac0').multiplyScalar(.35);
 }
 function animProc(m, dt, time) {
   const { M, D } = m, g = M.g; m.y = damp(m.y, heightAt(m.x, m.z), 14, dt); g.position.set(m.x, m.y, m.z); g.rotation.y = m.rot; g.scale.setScalar(m.grow * m.sc); m.ph += dt * (2 + m.v * 2.2); const w = m.st === 'wind' ? clamp(m.t / (m.w || D.wind)) : 0, h = m.st === 'hit' ? Math.sin(clamp(m.t / .3) * Math.PI) : 0;
-  const base = D.em || (m.k === 'wisp' ? ['#5a35c4', .5] : ['#000', 0]); if (m.flash > 0) { M.m.emissive.set('#fff'); M.m.emissiveIntensity = .85; } else if (w > 0) { M.m.emissive.set('#ff2a1a'); M.m.emissiveIntensity = w * .55; } else if (m.frozen > 0 || m.stf.ice > 0) { M.m.emissive.set('#3aa0e0'); M.m.emissiveIntensity = .5; } else { M.m.emissive.set(base[0]); M.m.emissiveIntensity = base[1]; }
+  const base = D.em || (m.k === 'wisp' ? ['#5a35c4', .5] : ['#000', 0]); if (m.flash > 0) { M.m.emissive.set('#fff'); M.m.emissiveIntensity = (D.boss ? .24 : .5) * clamp(m.flash / .06); } else if (w > 0) { M.m.emissive.set('#ff2a1a'); M.m.emissiveIntensity = w * .55; } else if (m.frozen > 0 || m.stf.ice > 0) { M.m.emissive.set('#3aa0e0'); M.m.emissiveIntensity = .5; } else { M.m.emissive.set(base[0]); M.m.emissiveIntensity = base[1]; }
   if (D.anim) D.anim(m, dt, time, w, h); else if (D.proc === 'wisp') { M.b.position.y = 1.3 + Math.sin(time * 2 + m.ph * .1) * .18; M.spin.rotation.y += dt * (2 + w * 14); M.b.scale.setScalar(1 + w * .25); } else { const hop = m.v ? Math.abs(Math.sin(m.ph * .8)) : 0, s = 1 + Math.sin(m.ph * 1.2) * .05 - w * .3 + h * .25 + hop * .16; M.b.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s)); M.b.position.y = hop * .45 + h * .5; }
 }
 // ---------- полоски здоровья одним вызовом
