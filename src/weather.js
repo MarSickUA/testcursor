@@ -31,7 +31,7 @@ export function initWeather() {
 }
 // Ломаная молния вдали и одна ветка
 function shape() {
-  const c = G.camera, yaw = Math.atan2(-c.matrixWorld.elements[8], -c.matrixWorld.elements[10]) + rand(-.5, .5), d = rand(90, 170), P = bolt.geometry.attributes.position, rx = Math.cos(yaw), rz = -Math.sin(yaw), X = c.position.x + Math.sin(yaw) * d, Z = c.position.z + Math.cos(yaw) * d; let o = 0, y = 78, w = 1.1; const at = []; const put = (i) => { P.setXYZ(i * 2, X + rx * (o - w), y, Z + rz * (o - w)); P.setXYZ(i * 2 + 1, X + rx * (o + w), y, Z + rz * (o + w)); };
+  const c = G.camera, yaw = Math.atan2(-c.matrixWorld.elements[8], -c.matrixWorld.elements[10]) + rand(-.5, .5) * Math.min(1, c.aspect), d = rand(90, 170), P = bolt.geometry.attributes.position, rx = Math.cos(yaw), rz = -Math.sin(yaw), X = c.position.x + Math.sin(yaw) * d, Z = c.position.z + Math.cos(yaw) * d; let o = 0, y = 78, w = 1.1; const at = []; const put = (i) => { P.setXYZ(i * 2, X + rx * (o - w), y, Z + rz * (o - w)); P.setXYZ(i * 2 + 1, X + rx * (o + w), y, Z + rz * (o + w)); };
   for (let i = 0; i < 24; i++) { put(i); at.push([o, y]); o += rand(-3.4, 3.4); y -= 78 / 23; w *= .955; } [o, y] = at[9]; w = .5; const k = rand() < .5 ? 1 : -1; for (let i = 24; i < 40; i++) { put(i); o += k * rand(.4, 2.8); y -= 2.6; w *= .88; } P.needsUpdate = true;
 }
 const tgt = {};
@@ -43,7 +43,7 @@ export function updateWeather(dt, time, zone, tod) {
   // радуга: дождь только что кончился, а солнце уже светит
   env.bow = out && !ash ? damp(env.bow, env.wet > .35 && env.rain < .25 && env.cloud < .6 && env.night < .3 ? 1 : 0, .35, dt) : 0;
   // гроза: двойная вспышка, гром приходит позже
-  if (k === 'storm' && env.rain > .5 && (strike -= dt) < 0) { strike = rand(5, 13); shape(); seq = [[0, 1], [.09, .15], [.16, .8], [.34, 0]]; seq.t = 0; thunder.push(rand(.35, 2.2)); if (G.look && !G.title) G.look.flash = Math.max(G.look.flash || 0, .12); }
+  if (k === 'storm' && env.rain > .5 && (strike -= dt) < 0) { strike = rand(5, 13); shape(); seq = [[0, 1], [.09, .15], [.16, .8], [.34, 0]]; seq.t = 0; thunder.push(rand(.35, 2.2)); if (G.look && !G.title) G.look.flash = Math.max(G.look.flash || 0, .05); }
   if (seq.length) { seq.t += dt; let v = 0; for (let i = 0; i < seq.length - 1; i++) if (seq.t >= seq[i][0] && seq.t < seq[i + 1][0]) v = lerp(seq[i][1], seq[i + 1][1], (seq.t - seq[i][0]) / (seq[i + 1][0] - seq[i][0])); env.flash = v; bolt.visible = v > .08; bolt.material.opacity = Math.min(1, v * 1.4); if (seq.t > seq.at(-1)[0]) { seq = []; env.flash = 0; bolt.visible = false; } }
   if (thunder.length) thunder = thunder.filter(t => { t -= dt; if (t > 0) return true; sfx.thunder?.(); return false; }).map(t => t - dt);
   // осадки вокруг камеры
