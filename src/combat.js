@@ -1,7 +1,7 @@
 // Бой: снаряды, стихии, заклинания, сильные приёмы, удары по площади
 import { G, clamp, rand, pick, dist2, angDiff } from './core.js';
 import { Z, heightAt, push } from './zone.js';
-import { S, GEAR, SPELLS, SKILLS, perk, bonus, maxHp } from './data.js';
+import { S, GEAR, SPELLS, SKILLS, perk, bonus, maxHp, trophy } from './data.js';
 import { KIND } from './nodes.js';
 import { mobs, hitMob, mid } from './mobs.js';
 import { builds, hurtBuild } from './builds.js';
@@ -12,7 +12,7 @@ import { sfx } from './audio.js';
 
 export const shots = [], fields = [];
 // Урон героя данным видом оружия без учёта случайности
-export const power = k => GEAR[k][S.gear[k]].d * (1 + perk('dmg') * .15) * (1 + bonus(k)) * (G.buff?.dmg || 1);
+export const power = k => GEAR[k][S.gear[k]].d * (1 + perk('dmg') * .15) * (1 + bonus(k)) * (trophy('alpha') ? 1.1 : 1) * (G.buff?.dmg || 1);
 export const critRoll = (add = 0) => Math.random() < .07 + perk('crit') * .1 + bonus('crit') + add;
 const pl = () => G.player, COL = { arrow: '#ffe7b0', fire: '#ff8a3a', ice: '#8fe4ff', storm: '#ffe45a', light: '#fff0b0', orb: '#b98bff', bone: '#c9b8ff' };
 

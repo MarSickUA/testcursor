@@ -17,10 +17,10 @@ import { CAMP, DOCK, buildCamp, campInteract, updateCamp, enterCamp } from '../c
 import { initLife, updateLife } from '../life.js';
 import '../bosses/guardian.js';
 
-export const SIZE = 280, HALF = 140, LH = { x: 84, z: -34, h: 9 }, GROVE = { x: -72, z: 30 }, MOUNT = { x: -28, z: -58 }, YARD = { x: -40, z: 4, h: 3.3 };
-const PATH = [[6, 92], [14, 66], [34, 44], [44, 18], [60, -8], [76, -26], [84, -34]], PATH2 = [[14, 66], [24, 74], [32, 80]], PATH3 = [[14, 66], [-4, 44], [-22, 22], [-34, 10]];
+export const SIZE = 280, HALF = 140, LH = { x: 84, z: -34, h: 9 }, GROVE = { x: -72, z: 30 }, MOUNT = { x: -28, z: -58 }, YARD = { x: -40, z: 4, h: 3.3 }, MINE = { x: -16, z: -26, h: 3.6 };
+const PATH = [[6, 92], [14, 66], [34, 44], [44, 18], [60, -8], [76, -26], [84, -34]], PATH2 = [[14, 66], [24, 74], [32, 80]], PATH3 = [[14, 66], [-4, 44], [-22, 22], [-34, 10]], PATH4 = [[-4, 44], [-9, 26], [-15, 6], [-16, -19]];
 const segD = (P, x, z) => { let m = 1e9; for (let i = 0; i < P.length - 1; i++) { const [ax, az] = P[i], [bx, bz] = P[i + 1], dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)); m = Math.min(m, dist2(x, z, ax + dx * t, az + dz * t)); } return m; };
-export const pathD = (x, z) => Math.min(segD(PATH, x, z), segD(PATH2, x, z), segD(PATH3, x, z) + .5);
+export const pathD = (x, z) => Math.min(segD(PATH, x, z), segD(PATH2, x, z), segD(PATH3, x, z) + .5, segD(PATH4, x, z) + .4);
 export const RUINS = [[-14, 62], [56, 58], [-58, 74], [-96, -14], [18, -84], [36, -44], [4, 8], [-52, -24]];
 const LOOT = [{ wood: 10, fiber: 6, arrow: 10 }, { stone: 12, bandage: 2, coin: 8 }, { crystal: 3, essence: 2, coin: 6 }, { hide: 5, cooked: 3, arrow: 12 }, { ingot: 4, bandage: 2, coin: 10 }, { ore: 8, potion: 1, coin: 6 }, { fiber: 8, bandage: 2, mpotion: 1 }, { ingot: 5, essence: 2, potion: 1 }];
 export const forestAt = (x, z) => fbm(x * .028 + 120, z * .028 + 44, 3);
@@ -29,7 +29,7 @@ function rawH(x, z) {
   const d = Math.hypot(x, z) / HALF + (fbm(x * .016 + 60, z * .016 + 60, 3) - .5) * .42, land = smooth(.95, .66, d); let h = -5.5 + land * 7 + smooth(.84, .5, d) * (fbm(x * .022 + 9, z * .022 + 31) * 5.2 - .8);
   const m = dist2(x, z, MOUNT.x, MOUNT.z) + (fbm(x * .05, z * .05 + 70, 3) - .5) * 26, mk = smooth(46, 4, m); h += mk * mk * 15 + mk * (1 - Math.abs(fbm(x * .06 + 3, z * .06 + 3) * 2 - 1)) * 9;
   h = lerp(h, 2.6 + noise(x * .1 + 50, z * .1 + 50) * .8, smooth(30, 14, dist2(x, z, GROVE.x, GROVE.z))); h = lerp(h, LH.h, smooth(30, 15, dist2(x, z, LH.x, LH.z) + (noise(x * .15 + 80, z * .15 + 80) - .5) * 5));
-  h = lerp(h, YARD.h, smooth(26, 14, dist2(x, z, YARD.x, YARD.z))); return lerp(h, CAMP.h, smooth(24, 14, dist2(x, z, CAMP.x, CAMP.z)));
+  h = lerp(h, YARD.h, smooth(26, 14, dist2(x, z, YARD.x, YARD.z))); h = lerp(h, MINE.h, smooth(17, 8, dist2(x, z, MINE.x, MINE.z))); return lerp(h, CAMP.h, smooth(24, 14, dist2(x, z, CAMP.x, CAMP.z)));
 }
 const C = h => { const c = new THREE.Color(h).convertLinearToSRGB(); return [c.r * 255, c.g * 255, c.b * 255]; }, mix = (a, b, t) => { a[0] += (b[0] - a[0]) * t; a[1] += (b[1] - a[1]) * t; a[2] += (b[2] - a[2]) * t; };
 const c = { sand: C('#f3d9a2'), wet: C('#c9a878'), bed: C('#8fc7a8'), g1: C('#8cc63f'), g2: C('#5fa83a'), g3: C('#3f7f38'), rock: C('#8d857f'), rock2: C('#6d6769'), snow: C('#f4f8ff'), dirt: C('#cfa56a'), cr1: C('#7a62b0'), cr2: C('#4b5fa0'), dead: C('#6f7a4a') };
@@ -52,15 +52,15 @@ export const isle = defZone({
   async build(progress) {
     await Promise.all([need('grave'), needRig('wolf', 'deer', 'stag', 'fox', 'minion', 'skelrogue', 'bonegolem')]); progress(.1);
     T = this.terrain = new Terrain({ size: SIZE, height: rawH, paint, mask }); await T.build(this.group, v => progress(.1 + v * .5)); this.map = { size: SIZE, px: T.px, ts: T.ts };
-    for (let z = 135; z > 40; z -= .5) if (T.heightAt(6, z) > 1) { spawnPt.z = z - 1; break; } this.spawns.start = [spawnPt.x, spawnPt.z, Math.PI]; this.spawns.crypt = [YARD.x, YARD.z + 5.5, 0]; this.spawns.light = [LH.x - 4, LH.z + 7, 2.5]; F = this.field = new Field(this); this.scatter(); F.build(); progress(.7); await new Promise(r => setTimeout(r));
+    for (let z = 135; z > 40; z -= .5) if (T.heightAt(6, z) > 1) { spawnPt.z = z - 1; break; } this.spawns.start = [spawnPt.x, spawnPt.z, Math.PI]; this.spawns.crypt = [YARD.x, YARD.z + 5.5, 0]; this.spawns.cave = [MINE.x, MINE.z + 6.6, 0]; this.spawns.light = [LH.x - 4, LH.z + 7, 2.5]; F = this.field = new Field(this); this.scatter(); F.build(); progress(.7); await new Promise(r => setTimeout(r));
     const { group, colliders } = this; lh = G.lh = makeLighthouse(); lh.position.set(LH.x, T.heightAt(LH.x, LH.z), LH.z); group.add(lh); colliders.add({ x: LH.x, z: LH.z, r: 3.2, h: 16, wall: true });
     const wr = makeWreck(), wz = spawnPt.z + 7; wr.position.set(spawnPt.x - 10, T.heightAt(spawnPt.x - 10, wz) + .3, wz); wr.rotation.set(.12, .8, .16); group.add(wr); colliders.add({ x: spawnPt.x - 10, z: wz, r: 2.4 });
     RUINS.forEach(([x, z], i) => { const o = makeRuin(i), a = i * 1.3; o.position.set(x, T.heightAt(x, z), z); o.rotation.y = a; group.add(o); for (const [px, pz] of o.userData.col) colliders.add({ x: x + px * Math.cos(a) + pz * Math.sin(a), z: z - px * Math.sin(a) + pz * Math.cos(a), r: .5 }); addChest(this, { id: i, x, z, a, loot: LOOT[i], kind: i === 4 || i === 7 ? 'chest-gold' : 'chest' }); });
-    this.yard(); await buildCamp(this); Object.assign(this.places, { light: [LH.x, LH.z], crypt: [YARD.x, YARD.z], camp: [CAMP.x, CAMP.z], boat: DOCK.end, dragon: DOCK.end }); initLife(this); progress(1);
+    this.yard(); this.mine(); await buildCamp(this); Object.assign(this.places, { light: [LH.x, LH.z], crypt: [YARD.x, YARD.z], cave: [MINE.x, MINE.z + 3], camp: [CAMP.x, CAMP.z], boat: DOCK.end, dragon: DOCK.end }); initLife(this); progress(1);
   },
   // Деревья, камни, кусты
   scatter() {
-    const r = rng(777), CELL = 4.4, H = (x, z) => T.heightAt(x, z), poi = [[LH.x, LH.z, 13], [spawnPt.x, spawnPt.z, 6], [CAMP.x, CAMP.z, 14], [YARD.x, YARD.z, 13], ...RUINS.map(([x, z]) => [x, z, 5])], add = (k, x, z, s) => F.add(k, x, z, s, r() * 6.28);
+    const r = rng(777), CELL = 4.4, H = (x, z) => T.heightAt(x, z), poi = [[LH.x, LH.z, 13], [spawnPt.x, spawnPt.z, 6], [CAMP.x, CAMP.z, 14], [YARD.x, YARD.z, 13], [MINE.x, MINE.z, 8], ...RUINS.map(([x, z]) => [x, z, 5])], add = (k, x, z, s) => F.add(k, x, z, s, r() * 6.28);
     for (let gz = -HALF; gz < HALF; gz += CELL) for (let gx = -HALF; gx < HALF; gx += CELL) {
       const x = gx + r() * CELL * .85, z = gz + r() * CELL * .85, h = H(x, z), q = r(), s = .8 + r() * .45, q2 = r(); if (h < .5 || T.slopeAt(x, z) > .8 || poi.some(o => dist2(x, z, o[0], o[1]) < o[2]) || pathD(x, z) < 2.6) continue;
       if (h < 1.7) { if (q < .24) add('palm', x, z, s); else if (q < .27) add('rock', x, z, s * .8); else if (q < .4) add('deco', x, z, s); continue; }
@@ -78,9 +78,15 @@ export const isle = defZone({
     for (let k = -4; k <= 4; k++) { if (Math.abs(k) > 0) put(r() < .3 ? 'fence-broken' : 'fence', X + k * 2.8, Q + 9.5, 0); put('fence', X + k * 2.8, Q - 10.5, 0); } for (let k = -3; k <= 3; k++) for (const s of [-1, 1]) put(r() < .25 ? 'fence-broken' : 'fence', X + s * 12.6, Q - .5 + k * 2.8, Math.PI / 2); for (const s of [-1, 1]) { put('post-lantern', X + s * 1.8, Q + 9.6, s > 0 ? 1.57 : -1.57, 1.15, .2); this.lamps.push({ x: X + s * 2.6, y: H(X, Q) + 2.2, z: Q + 9.6, c: '#ffb060', p: 13, r: 9 }); }
     for (const [x, z, hx, hz] of [[X, Q - 10.5, 12.6, .2], [X - 7, Q + 9.5, 5.4, .2], [X + 7, Q + 9.5, 5.4, .2], [X - 12.6, Q, .2, 10], [X + 12.6, Q, .2, 10]]) this.colliders.add({ x, z, hx, hz, a: 0 }); B.build(this.group, fadeMat());
   },
+  // Старая шахта: вход в Хрустальный грот
+  mine() {
+    const B = new Batch(30), H = (x, z) => T.heightAt(x, z), { x: X, z: Q } = MINE, put = (n, x, z, a = 0, s = 1, R) => { B.add(n, x, H(x, z), z, a, s); if (R) this.colliders.add({ x, z, r: R, h: 2 }); };
+    put('building-mine', X, Q - 1, 0, 1.05); this.colliders.add({ x: X, z: Q - 2, hx: 3.2, hz: 3.6, a: 0, wall: true, h: 5 });
+    B.build(this.group, fadeMat());
+  },
   interact(p) {
     const q = campInteract(p); if (q) return q; if (dist2(LH.x, LH.z, p.x, p.z) < 6.5) { if (S.stage < 3) return { t: 'Маяк: ' + STAGES[S.stage].n.toLowerCase(), f: () => G.ui.lighthouse() }; if (!S.won && !boss()) return { t: 'Вызвать Стража', f: () => G.summon() }; }
-    if (dist2(YARD.x, YARD.z + .3, p.x, p.z) < 2.6) return { t: 'Спуститься в склеп', f: () => G.travel('crypt') };
+    if (dist2(YARD.x, YARD.z + .3, p.x, p.z) < 2.6) return { t: 'Спуститься в склеп', f: () => G.travel('crypt') }; if (dist2(MINE.x, MINE.z + 3.4, p.x, p.z) < 2.6) return { t: 'Войти в шахту', f: () => G.travel('cave') };
   },
   enter() { spawnT = 1; enterCamp(); if (S.stage === 3 && !S.won) setTimeout(() => Z === isle && G.summon(), 4000); },
   update(dt, time) {
@@ -89,7 +95,7 @@ export const isle = defZone({
     const near = (R, y0, y1) => { const x = p.x + rand(-R, R), z = p.z + rand(-R, R), h = T.heightAt(x, z); return [x, h + rand(y0, y1), z, h]; };
     if (dist2(p.x, p.z, GROVE.x, GROVE.z) < 36 && Math.random() < dt * 14) { const [x, y, z] = near(10, .3, 2); spark(x, y, z, '#b48cff', { v: .3, up: .4, s: .2, l: 2.2 }); } else if (Math.random() < dt * (n > .5 ? 9 : 3)) { const [x, y, z, h] = near(11, .4, 1.8); if (h > 1) spark(x, y, z, n > .5 ? '#d8ff7a' : '#fff3c0', { v: .5, up: .2, s: n > .5 ? .2 : .1, l: 2.6 }); }
   },
-  canBuild: (x, z) => dist2(x, z, LH.x, LH.z) > 6 && dist2(x, z, YARD.x, YARD.z) > 13 && dist2(x, z, CAMP.x, CAMP.z) > 13,
+  canBuild: (x, z) => dist2(x, z, LH.x, LH.z) > 6 && dist2(x, z, YARD.x, YARD.z) > 13 && dist2(x, z, MINE.x, MINE.z) > 9 && dist2(x, z, CAMP.x, CAMP.z) > 13,
   dust: p => T.heightAt(p.x, p.z) < 1.5 ? '#ecd9a8' : '#a9b878',
   // Кто где водится
   spawner(dt) {

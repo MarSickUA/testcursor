@@ -24,6 +24,7 @@ import { onKill, onGain } from './side.js';
 import { LH } from './zones/isle.js';
 import './zones/crypt.js';
 import './zones/ash.js';
+import './zones/cave.js';
 
 const $ = s => document.querySelector(s), cv = $('#c'), DAY = 460; // секунд в сутках
 const R = new THREE.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' });
