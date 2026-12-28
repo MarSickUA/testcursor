@@ -15,6 +15,7 @@ import { spark, quake, buzz } from '../fx.js';
 import { sfx } from '../audio.js';
 import { CAMP, DOCK, buildCamp, campInteract, updateCamp, enterCamp } from '../camp.js';
 import { initLife, updateLife } from '../life.js';
+import { fishingInteract, updateFishing } from '../fishing.js';
 import '../bosses/guardian.js';
 import { DEN, buildDen, updateDen } from '../bosses/alpha.js';
 
@@ -87,12 +88,12 @@ export const isle = defZone({
     B.build(this.group, fadeMat());
   },
   interact(p) {
-    const q = campInteract(p); if (q) return q; if (dist2(LH.x, LH.z, p.x, p.z) < 6.5) { if (S.stage < 3) return { t: 'Маяк: ' + STAGES[S.stage].n.toLowerCase(), f: () => G.ui.lighthouse() }; if (!S.won && !boss()) return { t: 'Вызвать Стража', f: () => G.summon() }; }
+    const q = fishingInteract(p) || campInteract(p); if (q) return q; if (dist2(LH.x, LH.z, p.x, p.z) < 6.5) { if (S.stage < 3) return { t: 'Маяк: ' + STAGES[S.stage].n.toLowerCase(), f: () => G.ui.lighthouse() }; if (!S.won && !boss()) return { t: 'Вызвать Стража', f: () => G.summon() }; }
     if (dist2(YARD.x, YARD.z + .3, p.x, p.z) < 2.6) return { t: 'Спуститься в склеп', f: () => G.travel('crypt') }; if (dist2(MINE.x, MINE.z + 3.4, p.x, p.z) < 2.6) return { t: 'Войти в шахту', f: () => G.travel('cave') };
   },
   enter() { spawnT = 1; enterCamp(); if (S.stage === 3 && !S.won) setTimeout(() => Z === isle && G.summon(), 4000); },
   update(dt, time) {
-    const u = lh.userData, lit = G.title || S.stage >= 3, p = G.player, n = env.night; u.scaf.visible = !G.title && S.stage < 1; u.gear.visible = G.title || S.stage >= 2; u.gear.rotation.y += dt * .8; u.lamp.material.color.set(lit ? '#fff0b8' : '#3a3a4a').multiplyScalar(lit ? 3 : 1); u.lamp.rotation.y += dt; u.beam.visible = lit; u.beam.rotation.y += dt * .45; u.bm.uniforms.uA.value = .1 + n * .4; if (lit && Math.random() < dt * 14) spark(LH.x, lh.position.y + 14.5, LH.z, '#ffdf90', { v: .5, up: .3, s: 2.6, l: .6 }); updateCamp(dt, time); updateLife(dt, time, p); if (G.title) return; updateDen();
+    const u = lh.userData, lit = G.title || S.stage >= 3, p = G.player, n = env.night; u.scaf.visible = !G.title && S.stage < 1; u.gear.visible = G.title || S.stage >= 2; u.gear.rotation.y += dt * .8; u.lamp.material.color.set(lit ? '#fff0b8' : '#3a3a4a').multiplyScalar(lit ? 3 : 1); u.lamp.rotation.y += dt; u.beam.visible = lit; u.beam.rotation.y += dt * .45; u.bm.uniforms.uA.value = .1 + n * .4; if (lit && Math.random() < dt * 14) spark(LH.x, lh.position.y + 14.5, LH.z, '#ffdf90', { v: .5, up: .3, s: 2.6, l: .6 }); updateCamp(dt, time); updateLife(dt, time, p); if (G.title) return; updateDen(); updateFishing(dt, time);
     if (dist2(p.x, p.z, LH.x, LH.z) < 22) S.seenLight = true;
     const near = (R, y0, y1) => { const x = p.x + rand(-R, R), z = p.z + rand(-R, R), h = T.heightAt(x, z); return [x, h + rand(y0, y1), z, h]; };
     if (dist2(p.x, p.z, GROVE.x, GROVE.z) < 36 && Math.random() < dt * 14) { const [x, y, z] = near(10, .3, 2); spark(x, y, z, '#b48cff', { v: .3, up: .4, s: .2, l: 2.2 }); } else if (Math.random() < dt * (n > .5 ? 9 : 3)) { const [x, y, z, h] = near(11, .4, 1.8); if (h > 1) spark(x, y, z, n > .5 ? '#d8ff7a' : '#fff3c0', { v: .5, up: .2, s: n > .5 ? .2 : .1, l: 2.6 }); }

@@ -68,7 +68,7 @@ addEventListener('keydown', e => { if (e.repeat || G.title) return; keys[e.code]
 addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyF' || e.code === 'KeyJ') G.player?.release(); }); addEventListener('blur', () => G.releaseInput());
 const _p = new THREE.Vector3();
 function input() {
-  if (cine) { G.move.l = G.turn = 0; G.player.inv = Math.max(G.player.inv, .3); return; } let x = 0, y = 0; if (jid !== null) { const p = ptr.get(jid); if (p) { x = (p.x - joy._x) / 52; y = (p.y - joy._y) / 52; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } knob.style.transform = `translate(${x * 42}px,${y * 42}px)`; } }
+  if (cine || G.fishing) { G.move.l = G.turn = 0; G.player.inv = cine ? Math.max(G.player.inv, .3) : G.player.inv; return; } let x = 0, y = 0; if (jid !== null) { const p = ptr.get(jid); if (p) { x = (p.x - joy._x) / 52; y = (p.y - joy._y) / 52; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } knob.style.transform = `translate(${x * 42}px,${y * 42}px)`; } }
   x += (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0); y += (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
   const l = Math.min(1, Math.hypot(x, y)); G.move.l = l < .12 ? 0 : l > .7 ? 1 : l / .7; if (G.move.l) { G.move.a = Math.atan2(x, y) + G.cam.yaw; G.turn = x * l; } else G.turn = 0;
   if (hitHeld && !hitFrom && D.S.weapon !== 'sword') { const p = G.player; _p.set(p.x, p.y + 1, p.z).project(G.camera); G.aim = Math.atan2(mouse.x - (_p.x * .5 + .5) * innerWidth, mouse.y - (-_p.y * .5 + .5) * innerHeight) + G.cam.yaw; }
@@ -125,7 +125,7 @@ function step(dt) {
   const S = D.S, p = G.player; tick++; if (G.title) { time += dt; U.uTime.value = time; updateWeather(dt, time, Z, .55); updateSky('isle', .55, LH.x, LH.h, LH.z, 240); Z.field.update(dt, LH.x, LH.z); updateGrass(LH.x, 0, LH.z); camera(dt); updateWater(); Z.update?.(dt, time); updateLamps(dt, time); updateFx(dt); vfx.update(dt); ui.titleFrame?.(dt, time); return; }
   const eye = cine?.far ? cine : p, sun = cine?.far ? cine : G.cam;
   if (!ui.paused && !G.busy) {
-    if (G.stop > 0) { G.stop -= dt; dt *= .06; } else if (G.slowmo > 0) { G.slowmo -= dt; dt *= .35; } time += dt; U.uTime.value = time; input(); if (!cine && (hitHeld || keys.KeyF || keys.KeyJ) && !document.body.classList.contains('placing')) p.attack();
+    if (G.stop > 0) { G.stop -= dt; dt *= .06; } else if (G.slowmo > 0) { G.slowmo -= dt; dt *= .35; } time += dt; U.uTime.value = time; input(); if (!cine && !G.fishing && (hitHeld || keys.KeyF || keys.KeyJ) && !document.body.classList.contains('placing')) p.attack();
     p.update(dt, time); updateMobs(dt, time); updateShots(dt, time); updateBuilds(dt, time); clockwork(dt); Z.field?.update(dt, eye.x, eye.z); updateChests(dt); Z.update?.(dt, time); updateFx(dt); vfx.update(dt); if (Z.terrain) updateGrass(eye.x, eye.y, eye.z); if (tick % 120 === 0) Z.field?.regrow(G.clock, p.x, p.z);
     if ((saveT += dt) > 12) { saveT = 0; persist(); }
   }

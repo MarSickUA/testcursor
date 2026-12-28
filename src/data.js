@@ -3,9 +3,11 @@ export const ITEMS = {
   wood: 'Древесина', stone: 'Камень', fiber: 'Волокно', berry: 'Ягоды', meat: 'Сырое мясо', cooked: 'Жаркое',
   hide: 'Шкура', ore: 'Железная руда', ingot: 'Слиток', crystal: 'Кристалл', essence: 'Эссенция тьмы', bandage: 'Бинт',
   arrow: 'Стрелы', potion: 'Зелье лечения', mpotion: 'Зелье маны', coin: 'Монеты', bone: 'Кость', fang: 'Клык вожака',
-  shroom: 'Светогриб', obsidian: 'Обсидиан', ember: 'Пламенная руда', soul: 'Камень души', scale: 'Драконья чешуя',
+  shroom: 'Светогриб', fish: 'Рыба', soup: 'Уха', obsidian: 'Обсидиан', ember: 'Пламенная руда', soul: 'Камень души', scale: 'Драконья чешуя',
 };
-export const FOOD = { berry: [10, 2], cooked: [45, 12], meat: [12, -6], shroom: [14, 4, 25] }; // [сытость, здоровье, мана]
+export const FOOD = { berry: [10, 2], cooked: [45, 12], meat: [12, -6], shroom: [14, 4, 25], fish: [14, 2], soup: [70, 45, 30] }; // [сытость, здоровье, мана]
+// Что съесть по кнопке еды: голодному сытное, иначе перекус
+export const foodPick = () => (S.food < 45 ? ['soup', 'cooked', 'shroom', 'fish', 'berry', 'meat'] : ['cooked', 'shroom', 'berry', 'fish', 'soup', 'meat']).find(k => S.inv[k]);
 // Модель предмета из assets/items.glb или weapons.glb. Чего здесь нет, рисует ITEM_MODEL в models.js
 export const ITEM_LOOK = { wood: ['wood-log-stack', .75], stone: ['stone-chunks-large', .95], ore: ['copper-nuggets', 2], ingot: ['iron-bars', 1.1], hide: ['textiles-a', 1.3], cooked: ['plate-food-a', 1.2], coin: ['money-single', 1.9], arrow: ['arrow-bow-bundle', 1], potion: ['potion-medium-red', 1.7], mpotion: ['potion-medium-blue', 1.7], bone: ['bone-A', 1.5] };
 
@@ -50,6 +52,8 @@ export const RECIPES = [
   { gear: 'armor', lvl: 1, cost: { hide: 5, fiber: 6 }, d: 'Урон по тебе меньше на 25%' },
   { item: 'bandage', cost: { fiber: 4, berry: 2 }, d: 'Лечит 45 здоровья' },
   { item: 'cooked', cost: { meat: 1 }, near: 'fire', d: 'Сытость +45, здоровье +12' },
+  { item: 'cooked', cost: { fish: 1 }, near: 'fire', d: 'Рыба на углях. Рыбачат с причала' },
+  { item: 'soup', cost: { fish: 2, shroom: 1 }, near: 'fire', d: 'Сытость +70, здоровье +45, мана +30' },
   { item: 'potion', cost: { berry: 5, essence: 1 }, near: 'fire', d: 'Лечит 90 здоровья' },
   { item: 'mpotion', cost: { fiber: 4, essence: 1 }, near: 'fire', d: 'Возвращает 70 маны' },
   { item: 'ingot', cost: { ore: 2, wood: 1 }, near: 'furnace', d: 'Основа железных вещей' },

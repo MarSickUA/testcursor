@@ -2,7 +2,7 @@
 import { THREE, G, clamp, damp, angDiff, rand, dist2, lerp } from './core.js';
 import { Z, heightAt, near, blocked } from './zone.js';
 import { KIND, kindGeo, kindMat } from './nodes.js';
-import { S, GEAR, FOOD, WEAPONS, SPELLS, SKILLS, perk, bonus, maxHp, maxMp, pay, trophy } from './data.js';
+import { S, GEAR, FOOD, foodPick, WEAPONS, SPELLS, SKILLS, perk, bonus, maxHp, maxMp, pay, trophy } from './data.js';
 import { Rig } from './rig.js';
 import { prop, propMat } from './assets.js';
 import { collide, nearBuild } from './builds.js';
@@ -112,14 +112,14 @@ export class Player {
   perfect() { if (this.pdT > this.time - 1) return; this.pdT = this.time; this.pd = 2.5; G.slowmo = .55; text(this.x, this.y + 2.1, this.z, 'Уворот!', 'dodge'); sfx.dodge(); look.flash = .12; buzz(25); S.st = Math.min(100, S.st + 20); }
   heal(n) { S.hp = Math.min(maxHp(), S.hp + n * (1 + bonus('regen'))); }
   eat(k) {
-    k ??= ['cooked', 'shroom', 'berry', 'meat'].find(q => S.inv[q]); if (!k || !S.inv[k]) { G.ui.toast('Еды нет: ягоды растут на кустах, мясо у зверей'); sfx.no(); return; } if (S.food > 97 && S.hp >= maxHp() - 1) { G.ui.toast('Ты сыт'); return; }
+    k ??= foodPick(); if (!k || !S.inv[k]) { G.ui.toast('Еды нет: ягоды растут на кустах, мясо у зверей'); sfx.no(); return; } if (S.food > 97 && S.hp >= maxHp() - 1) { G.ui.toast('Ты сыт'); return; }
     S.inv[k]--; S.food = Math.min(100, S.food + FOOD[k][0]); S.hp = clamp(S.hp + FOOD[k][1], 1, maxHp()); S.mp = Math.min(maxMp(), S.mp + (FOOD[k][2] || 0)); sfx.eat(); this.rig.shot('Use_Item', { upper: true, speed: 1.6 }); text(this.x, this.y + 2, this.z, `+${FOOD[k][0]}`, 'food'); G.ui.refresh();
   }
   // Лечение: сначала зелье, если здоровья мало, иначе бинт
   bandage() { const low = S.hp < maxHp() * .5, k = S.inv.potion && (low || !S.inv.bandage) ? 'potion' : S.inv.bandage ? 'bandage' : null; if (!k) { G.ui.toast('Лечиться нечем: бинт из 4 волокна и 2 ягод'); sfx.no(); return; } if (S.hp >= maxHp() - 1) return; S.inv[k]--; const n = k === 'potion' ? 90 : 45; this.heal(n); sfx.drink(); this.rig.shot('Use_Item', { upper: true, speed: 1.6 }); text(this.x, this.y + 2, this.z, '+' + n, 'heal'); spark(this.x, this.y + .8, this.z, '#7dffab', { n: 16, v: .8, up: 2, s: .25 }); G.ui.refresh(); }
   drinkMana() { if (!S.inv.mpotion) { G.ui.toast('Синего зелья нет'); sfx.no(); return; } if (S.mp >= maxMp() - 1) return; S.inv.mpotion--; S.mp = Math.min(maxMp(), S.mp + 70); sfx.drink(); this.rig.shot('Use_Item', { upper: true, speed: 1.6 }); spark(this.x, this.y + .8, this.z, '#6fb8ff', { n: 16, v: .8, up: 2, s: .25 }); G.ui.refresh(); }
   hurt(d, fx, fz, src) {
-    if (this.dead || this.inv > 0 || G.god) return; if (this.rolling) { if (this.rollT < .3) this.perfect(); return; } const sh = S.gear.shield && S.weapon === 'sword' ? GEAR.shield[S.gear.shield].r : 0; d *= (1 - GEAR.armor[S.gear.armor].r) * (1 - sh) * (trophy('dragon') ? .9 : 1); S.hp -= d; this.inv = .55; this.hurtT = 0; this.idle = 0; const l = dist2(this.x, this.z, fx, fz) || 1; this.kx += (this.x - fx) / l * 8; this.kz += (this.z - fz) / l * 8; this.rig.hit('#ff4a3a', .12); if (!this.drawing && this.at > this.atEnd && this.spin <= 0) this.rig.shot('Hit_A', { upper: true, speed: 1.7, fade: .04 });
+    if (this.dead || this.inv > 0 || G.god) return; if (this.rolling) { if (this.rollT < .3) this.perfect(); return; } const sh = S.gear.shield && S.weapon === 'sword' ? GEAR.shield[S.gear.shield].r : 0; d *= (1 - GEAR.armor[S.gear.armor].r) * (1 - sh) * (trophy('dragon') ? .9 : 1); S.hp -= d; src?.mod?.hit?.(src); this.inv = .55; this.hurtT = 0; this.idle = 0; const l = dist2(this.x, this.z, fx, fz) || 1; this.kx += (this.x - fx) / l * 8; this.kz += (this.z - fz) / l * 8; this.rig.hit('#ff4a3a', .12); if (!this.drawing && this.at > this.atEnd && this.spin <= 0) this.rig.shot('Hit_A', { upper: true, speed: 1.7, fade: .04 });
     text(this.x, this.y + 2, this.z, '-' + Math.round(d), 'hurt'); burst(this.x, this.y + 1, this.z, '#e0425a', 8, 3.4); sfx.hurt(); quake(.45); buzz(60); look.hurt = 1; G.ui.hurt(); if (S.hp <= 0) this.die();
   }
   die() { S.hp = 0; this.dead = true; this.deadT = 0; this.drawing = false; this.spin = 0; this.rig.shot('Death_A', { hold: true, fade: .08 }); sfx.die(); G.onDeath(); }
