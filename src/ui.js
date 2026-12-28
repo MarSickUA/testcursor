@@ -1,86 +1,107 @@
-// Интерфейс: HUD, рюкзак, крафт, стройка, карта, разговоры, торговля, выбор героя
-import { G, clamp, pick } from './core.js';
+// Интерфейс: полоски и кнопки поверх игры, окна, строки. Большие экраны лежат рядом: ui-sheet (вещи, крафт, стройка, журнал), ui-map, ui-talk (разговоры, торговля), ui-title (заставка и выбор героя), ui-hints, ui-fish
+import { G, U, clamp, pick } from './core.js';
 import { Z } from './zone.js';
 import { KIND } from './nodes.js';
-import { S, ITEMS, GEAR, RECIPES, BUILD, STAGES, PERKS, QUESTS, FOOD, HEROES, SPELLS, WEAPONS, have, pay, give, maxHp, maxMp, xpNeed } from './data.js';
-import { nearBuild, startPlace, stopPlace, confirmPlace, rotatePlace, builds } from './builds.js';
-import { boss, mobs } from './mobs.js';
-import { sfx, setSound } from './audio.js';
+import { S, GEAR, PERKS, STAGES, SPELLS, SKILLS, WEAPONS, have, pay, give, maxHp, maxMp, xpNeed } from './data.js';
+import { nearBuild, stopPlace, confirmPlace, rotatePlace } from './builds.js';
+import { boss } from './mobs.js';
+import { sfx, setSound, setVolume } from './audio.js';
+import { $, icons, opt, saveOpt, img, svg, scale, set, tog, src, restart, plural, cost, paper, rewards } from './ui-kit.js';
+import { extraIcons, heroShot, heroKey } from './ui-snap.js';
+import { sheet, craftable, ABOUT } from './ui-sheet.js';
+import { bakeMap, mini, compass, track } from './ui-map.js';
+import { dialog, shop, face } from './ui-talk.js';
+import { heroes, titleFrame, endTitle, TIPS } from './ui-title.js';
+import { hints } from './ui-hints.js';
+import { fish } from './ui-fish.js';
 
-const $ = s => document.querySelector(s), icons = {}; let tab = 'bag', gains = {}, toastT, titleT, mapCv, cur = '';
-export { icons };
-const img = k => `<img src="${icons[k] || ''}" alt="">`, scale = (el, v) => { const t = `scaleX(${clamp(v).toFixed(3)})`; if (el._t !== t) el.style.transform = el._t = t; }, set = (el, t) => { if (el._x !== t) el.textContent = el._x = t; };
-const cost = c => `<div class="cost">${Object.entries(c).map(([k, n]) => `<span class="${(S.inv[k] || 0) < n ? 'no' : ''}" title="${ITEMS[k]}">${img(k)}${S.inv[k] || 0}/${n}</span>`).join('')}</div>`;
-const NEED = { fire: 'Нужен костёр рядом', furnace: 'Нужна печь рядом', bench: 'Нужен верстак рядом' }, wIcon = w => w + (S.gear[w] || 1);
-const E = {}; export const opt = { sound: true, quality: 'auto', ...(() => { try { return JSON.parse(localStorage.getItem('lighthouse-opt')) || {}; } catch { return {}; } })() };
-const saveOpt = () => { try { localStorage.setItem('lighthouse-opt', JSON.stringify(opt)); } catch { /* нет хранилища */ } };
-const foods = () => ['cooked', 'berry', 'meat'];
-// Куда ведёт текущее задание: точка в этой локации или выход из неё
-const goal = () => { const q = QUESTS[S.quest]; return q?.at ? Z.places?.[q.at] || Z.places?.exit : null; };
+export { icons, opt };
+const E = {}, gains = {}, foods = ['cooked', 'berry', 'meat'], B = document.body, cls = (c, on) => tog(B, c, on), wIcon = w => w + (S.gear[w] || 1);
+let toastT, titleT, doneT, cur = '', lt = 0, ghost = 1, lastHp = 1, hurtAt = 0, bossK = null, bGhost = 1, qk = '', qT = 0, ready = '', hudHero = '', doneQ = [];
+const SKI = { sword: 'k_sword', bow: 'k_bow' };
 
 export const ui = {
+  ev: null, // событие с полосой вместо босса: {n: имя, v: 0..1, s: подпись}
   get paused() { return !$('#sheet').hidden || !$('#modal').hidden; },
   init() {
-    for (const [k, s] of Object.entries({ hp: '.hp i', hpt: '.hp span', mp: '.mp i', food: '.food i', st: '.st i', stb: '.st', mpb: '.mp', lvl: '#lvl', xp: '#xp i', day: '#day', quest: '#quest', qb: '#quest b', qs: '#quest span', qi: '#quest i', boss: '#boss', bn: '#boss b', bi: '#boss i', use: '#use', hit: '#hit img', hitb: '#hit', eat: '#eat span', eati: '#eat img', heal: '#heal span', heali: '#heal img', mana: '#mana', manas: '#mana span', bag: '#bag', vig: '#vig', swap: '#swap', swapi: '#swap img', skill: '#skill', skilli: '#skill i', skillt: '#skill span', spell: '#spell', arrows: '#hit span' })) E[k] = $(s);
-    $('#mana img').src = icons.mpotion; $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet' || e.target.closest('.x')) ui.close(); });
-    $('.panel nav').addEventListener('click', e => { const t = e.target.closest('button')?.dataset.t; if (t) { tab = t; sfx.ui(); ui.draw(); $('#body').scrollTop = 0; } });
-    $('#body').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const { r, b: k, eat } = b.dataset; if (r) ui.craft(RECIPES[r]); if (k) { ui.close(); startPlace(k); ui.placeMode(true); } if (eat) { G.player.eat(eat); ui.draw(); } if (b.dataset.o) ui.settings(); });
-    $('#bag').onclick = () => { sfx.ui(); ui.open(ui.canCraft() ? 'craft' : 'bag'); }; $('#mapb').onclick = () => { sfx.ui(); ui.map(); };
-    $('#place').onclick = e => { const p = e.target.dataset.p; if (p === 'x') { stopPlace(); ui.placeMode(false); } if (p === 'r') rotatePlace(); if (p === 'ok') confirmPlace(); };
+    for (const [k, s] of Object.entries({ hpb: '.hp', hpu: '.hp u', hp: '.hp i', hpt: '.hp span', mpb: '.mp', mp: '.mp i', fob: '.food', food: '.food i', stb: '.st', st: '.st i', me: '#me', mei: '#me img', lvl: '#lvl', day: '#day b', dayi: '#day use', q: '#quest', qa: '#quest .go2', qar: '#quest .go2 svg', qm: '#quest em', qb: '#quest b', qs: '#quest small', ql: '#quest .ln', qi: '#quest .ln i', boss: '#boss', bn: '#boss b', bu: '#boss u', bi: '#boss i', bs: '#boss small', use: '#use', uset: '#use span', hit: '#hit img', eat: '#eat', heal: '#heal', mana: '#mana', bag: '#bag', vig: '#vig', swap: '#swap', skill: '#skill', skilli: '#skill img', skillt: '#skill span', spell: '#spell', arrows: '#hit span' })) E[k] = $(s);
+    src($('#mana img'), icons.mpotion); src($('#bag img'), icons.t_bag); extraIcons().then(() => { src($('#bag img'), icons.t_bag); cur = ''; }); ui.apply(); sheet.init();
+    const tap = (s, f) => { $(s).onclick = () => { sfx.ui(); f(); }; }; tap('#bag', () => ui.open(craftable().length ? 'craft' : 'bag')); tap('#me', () => ui.open('bag')); tap('#mapb', () => ui.map()); tap('#quest', () => { if (E.q._min) { qT = lt; tog(E.q, 'min', false); } else ui.open('log'); });
+    $('#place').onclick = e => { const p = e.target.closest('button')?.dataset.p; if (p === 'x') { stopPlace(); ui.placeMode(false); } if (p === 'r') rotatePlace(); if (p === 'ok') confirmPlace(); };
     E.use.addEventListener('click', () => ui.useF?.()); E.spell.addEventListener('click', () => ui.nextSpell());
   },
-  // Вызывается при каждом входе в локацию: перерисовать карту
-  zone(z) {
-    mapCv = document.createElement('canvas'); if (!z.map) { mapCv = null; return; } if (z.map.canvas) { mapCv = z.map.canvas; return; } const T = z.map.ts, x = (mapCv = z.map.canvas = document.createElement('canvas')).getContext('2d'); mapCv.width = mapCv.height = T; const d = x.createImageData(T, T), H = z.terrain.heightAt.bind(z.terrain), s = z.map.size; d.data.set(z.map.px);
-    if (z.water !== null) for (let i = 0; i < T * T; i++) { const h = H((i % T) / T * s - s / 2, (i / T | 0) / T * s - s / 2); if (h < 0) { const k = clamp(-h / 4); d.data.set([70 - k * 50, 190 - k * 90, 200 - k * 60], i * 4); } } x.putImageData(d, 0, 0);
+  // Настройки, которые действуют сразу
+  apply() { setVolume('sfx', opt.sfx); setVolume('music', opt.music); B.classList.toggle('left', !!opt.left); },
+  // Вызывается при каждом входе в локацию
+  zone(z) { endTitle(); fish.stop(); bakeMap(z); ui.ev = null; bossK = null; ghost = lastHp = S.hp / maxHp(); cur = hudHero = qk = ''; },
+  placeMode(on) { B.classList.toggle('placing', on); },
+  canCraft: () => craftable().some(r => r.gear),
+  open(t) { if (fish.on) return fish.stop(); if (B.classList.contains('placing')) { stopPlace(); ui.placeMode(false); } $('#toast').classList.remove('on'); $('#sheet').hidden = false; sheet.show(t); G.releaseInput(); },
+  close() { $('#sheet').hidden = true; sheet.hide(); cur = ''; ui.later(); },
+  later() { setTimeout(() => { if (!G.title && G.player && !ui.paused) G.checkLevel(); }); }, // уровень, набранный при открытом окне
+  refresh() { cur = ''; if (!$('#sheet').hidden) sheet.draw(); },
+  draw() { sheet.draw(); },
+  craft(r, n = 1) {
+    let k = 0; for (; k < n && have(r.cost) && (!r.near || nearBuild(r.near)); k++) { pay(r.cost); if (r.gear) { S.gear[r.gear] = r.lvl; G.addXp(15 * r.lvl); if (WEAPONS.includes(r.gear)) S.weapon = r.gear; G.player.equip(); ui.done('Сделано', GEAR[r.gear][r.lvl].n, r.gear + r.lvl); break; } give(r.item, r.out || 1); }
+    if (k) { if (r.item) ui.gain(r.item, k * (r.out || 1)); sfx.craft(); cur = ''; ui.refresh(); }
   },
-  placeMode(on) { document.body.classList.toggle('placing', on); },
-  canCraft: () => RECIPES.some(r => r.gear && S.gear[r.gear] === r.lvl - 1 && have(r.cost) && (!r.near || nearBuild(r.near))),
-  open(t) { tab = t; if (document.body.classList.contains('placing')) { stopPlace(); ui.placeMode(false); } $('#sheet').hidden = false; $('#toast').classList.remove('on'); ui.draw(); $('#body').scrollTop = 0; G.releaseInput(); },
-  close() { $('#sheet').hidden = true; },
-  refresh() { cur = ''; if (!$('#sheet').hidden) ui.draw(); },
-  draw() {
-    $('.panel nav').innerHTML = [['bag', 'Рюкзак'], ['craft', 'Крафт'], ['build', 'Стройка']].map(([k, n]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${n}</button>`).join('');
-    let h = ''; if (tab === 'bag') {
-      const L = Object.keys(ITEMS).filter(k => S.inv[k]); h = `<div class="items">${L.map(k => FOOD[k] ? `<button data-eat="${k}">${img(k)}<em>${S.inv[k]}</em>Съесть: ${ITEMS[k].toLowerCase()}</button>` : `<div>${img(k)}<em>${S.inv[k]}</em>${ITEMS[k]}</div>`).join('') || '<div>Пока пусто</div>'}</div><h3>Снаряжение</h3><div class="items">${Object.keys(GEAR).map(k => { const l = S.gear[k]; return `<div>${l ? img(k + l) : `<img style="opacity:.25;filter:brightness(0) invert(1)" src="${icons[k + 1]}" alt="">`}${GEAR[k][l].n}</div>`; }).join('')}</div>${Object.keys(S.perks).length ? `<h3>Умения</h3><div class="items">${Object.entries(S.perks).map(([k, n]) => `<div><b>${PERKS[k][0]}</b> ×${n}<br>${PERKS[k][1]}</div>`).join('')}</div>` : ''}<button class="act" data-o="1">Настройки</button>`;
-    } else if (tab === 'craft') h = RECIPES.map((r, i) => { if (r.gear && S.gear[r.gear] !== r.lvl - 1) return ''; const n = r.gear ? GEAR[r.gear][r.lvl].n : ITEMS[r.item] + (r.out > 1 ? ' ×' + r.out : ''), nr = !r.near || nearBuild(r.near); return `<div class="rec">${img(r.gear ? r.gear + r.lvl : r.item)}<div><b>${n}</b><small>${nr ? r.d : NEED[r.near]}</small>${cost(r.cost)}</div><button class="act go" data-r="${i}" ${have(r.cost) && nr ? '' : 'disabled'}>Сделать</button></div>`; }).join('');
-    else h = Z.outdoor ? Object.entries(BUILD).map(([k, b]) => `<div class="rec">${img('b_' + k)}<div><b>${b.n}</b><small>${b.d}</small>${cost(b.cost)}</div><button class="act go" data-b="${k}" ${have(b.cost) ? '' : 'disabled'}>Строить</button></div>`).join('') : '<p>Строить можно только под открытым небом.</p>';
-    $('#body').innerHTML = h;
+  toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 1500 + t.length * 26); },
+  title(n, s) { const e = $('#ztitle'); e.innerHTML = '<b></b><span></span>'; e.firstChild.textContent = n; e.lastChild.textContent = s || ''; e.classList.add('on'); clearTimeout(titleT); titleT = setTimeout(() => e.classList.remove('on'), 2800); },
+  loading(n, v = 0) { const e = $('#travel'); if (n && e.hidden) e.lastElementChild.textContent = pick(TIPS); e.hidden = !n; if (n) { e.firstElementChild.textContent = n; e.querySelector('i').style.transform = `scaleX(${v})`; } },
+  // Плашка успеха: задание, новая вещь. Очередь, чтобы не затирали друг друга
+  done(head, text, icon) { doneQ.push([head, text, icon]); if (doneQ.length === 1) nextDone(); },
+  quest(q) { ui.done('Задание выполнено', q.t, 't_main'); sfx.quest(); qT = lt; },
+  gain(k, n) { let g = gains[k]; if (!g) { const el = document.createElement('div'); el.innerHTML = img(k) + '<span></span>'; $('#gains').append(el); g = gains[k] = { n: 0, el }; } g.n += n; g.el.lastChild.textContent = `+${g.n}`; clearTimeout(g.t); g.t = setTimeout(() => { g.el.remove(); delete gains[k]; }, 2400); cur = ''; },
+  hurt() { E.vig.classList.add('hurt'); setTimeout(() => E.vig.classList.remove('hurt'), 130); }, lowStamina() { restart(E.stb, 'no'); }, lowMana() { restart(E.mpb, 'no'); },
+  nextSpell() { const L = Object.keys(SPELLS).filter(k => S.spells[k]); G.player.setSpell(L[(L.indexOf(S.spell) + 1) % L.length]); if (L.length > 1) ui.toast(`${SPELLS[S.spell].n}: ${SPELLS[S.spell].d.toLowerCase()}`); },
+
+  // ---------- окна. on(dataset, кнопка) → false, если окно не закрывать; c: вид окна
+  modal(html, on, c = '') { const m = $('#modal'), p = m.firstElementChild; m.className = c === 'talk' ? 'tk' : ''; p.className = 'panel ' + c; m.hidden = false; m.onclick = null; p.innerHTML = html; p.scrollTop = 0; const k = m._k = {}; p.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.w) { ui.toast(ABOUT[b.dataset.w]?.[1] || ''); return; } sfx.ui(); if (on?.(b.dataset, b) !== false && m._k === k) ui.shut(); }; G.releaseInput?.(); return p; },
+  shut() { const m = $('#modal'); m.hidden = true; m._k = null; m.firstElementChild.innerHTML = ''; ui.later(); },
+  levelUp() {
+    const L = Object.keys(PERKS), c = []; while (c.length < 3) { const k = pick(L); if (!c.includes(k)) c.push(k); }
+    ui.modal(`<h2>Уровень <em>${S.lvl}</em></h2><p>Чему научила дорога?</p><div class="perks">${c.map(k => { const n = S.perks[k] || 0; return `<button class="perk" data-k="${k}"><img src="${icons['pk_' + k] || ''}" alt=""><b>${PERKS[k][0]}</b><span>${PERKS[k][1]}</span><em>${[...Array(Math.max(3, n + 1))].map((_, i) => `<i class="${i <= n ? 'f' : ''}"></i>`).join('')}</em></button>`; }).join('')}</div>`, d => { if (!d.k) return false; S.perks[d.k] = (S.perks[d.k] || 0) + 1; if (d.k === 'hp') S.hp += 20; G.save(); }, 'lvl');
   },
-  craft(r) { if (!have(r.cost) || (r.near && !nearBuild(r.near))) return; pay(r.cost); if (r.gear) { S.gear[r.gear] = r.lvl; ui.toast('Готово: ' + GEAR[r.gear][r.lvl].n.toLowerCase()); G.addXp(15 * r.lvl); if (WEAPONS.includes(r.gear)) S.weapon = r.gear; G.player.equip(); } else give(r.item, r.out || 1); sfx.craft(); cur = ''; ui.draw(); },
-  toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 2300); },
-  title(n, s) { const e = $('#ztitle'); e.innerHTML = `<b></b><span></span>`; e.firstChild.textContent = n; e.lastChild.textContent = s || ''; e.classList.add('on'); clearTimeout(titleT); titleT = setTimeout(() => e.classList.remove('on'), 2600); },
-  loading(n, v = 0) { const e = $('#travel'); e.hidden = !n; if (n) { e.firstElementChild.textContent = n; e.querySelector('i').style.transform = `scaleX(${v})`; } },
-  gain(k, n) { let g = gains[k]; if (!g) { const el = document.createElement('div'); el.innerHTML = img(k) + '<span></span>'; $('#gains').append(el); g = gains[k] = { n: 0, el }; } g.n += n; g.el.lastChild.textContent = `+${g.n}`; clearTimeout(g.t); g.t = setTimeout(() => { g.el.remove(); delete gains[k]; }, 2200); cur = ''; },
-  hurt() { E.vig.classList.add('hurt'); setTimeout(() => E.vig.classList.remove('hurt'), 130); }, lowStamina() { E.stb.classList.remove('no'); void E.stb.offsetWidth; E.stb.classList.add('no'); }, lowMana() { E.mpb.classList.remove('no'); void E.mpb.offsetWidth; E.mpb.classList.add('no'); },
-  nextSpell() { const L = Object.keys(SPELLS).filter(k => S.spells[k]); G.player.setSpell(L[(L.indexOf(S.spell) + 1) % L.length]); if (L.length > 1) ui.toast(SPELLS[S.spell].n); },
-  modal(html, on) { const m = $('#modal'); m.hidden = false; const p = m.firstElementChild; p.innerHTML = html; p.onclick = e => { const b = e.target.closest('button'); if (!b) return; sfx.ui(); if (on?.(b.dataset, b) !== false) { if (p.innerHTML && m._k === k) m.hidden = true; } }; const k = m._k = {}; G.releaseInput(); },
-  levelUp() { const L = Object.keys(PERKS), c = []; while (c.length < 3) { const k = pick(L); if (!c.includes(k)) c.push(k); } ui.modal(`<h2>Уровень ${S.lvl}</h2><p>Выбери умение</p>${c.map(k => `<button class="perk" data-k="${k}">${PERKS[k][0]}<span>${PERKS[k][1]}</span></button>`).join('')}`, d => { S.perks[d.k] = (S.perks[d.k] || 0) + 1; if (d.k === 'hp') S.hp += 20; G.save(); setTimeout(G.checkLevel); }); },
-  // Вложить материалы во что-то: маяк, лодку
-  spend(t, text, c, f) { ui.modal(`<h2>${t}</h2><p>${text}</p><div style="display:grid;justify-content:center">${cost(c)}</div><div class="row"><button class="act">Позже</button><button class="act go" data-k="1" ${have(c) ? '' : 'disabled'}>Вложить</button></div>`, d => { if (d.k) { pay(c); f(); ui.refresh(); } }); },
-  lighthouse() { const s = STAGES[S.stage]; ui.spend(s.n, `Этап ${S.stage + 1} из 3.${S.stage === 2 ? ' Свет разбудит Стража: подлечись и возьми бинты.' : ''}`, s.cost, G.advance); },
-  // Разговор: реплики по одной, в конце варианты ответа
-  dialog(name, lines, choices = [], done) { let i = 0; const show = () => { const end = i >= lines.length - 1; ui.modal(`<h2>${name}</h2><p>${lines[i]}</p><div class="row">${end ? choices.map((c, k) => `<button class="act" data-c="${k}">${c.t}</button>`).join('') : ''}<button class="act go" data-n="1">${end ? 'Понятно' : 'Дальше'}</button></div>`, d => { if (d.c) { done?.(); choices[d.c].f(); return; } if (end) { done?.(); return; } i++; show(); return false; }); }; show(); },
-  shop(name, list) { ui.modal(`<h2>${name}</h2><p>Монет: ${S.inv.coin || 0}</p>${list.map(([k, n, p], i) => `<div class="rec">${img(k)}<div><b>${ITEMS[k]} ×${n}</b><small>${p} монет</small></div><button class="act go" data-i="${i}" ${(S.inv.coin || 0) >= p ? '' : 'disabled'}>Купить</button></div>`).join('')}<button class="act" data-x="1">Закрыть</button>`, d => { if (d.x) return; const [k, n, p] = list[d.i]; pay({ coin: p }); give(k, n); sfx.loot(); ui.shop(name, list); return false; }); },
-  heroes(f) { ui.modal(`<h2>Кто ты?</h2>${Object.entries(HEROES).map(([k, h]) => `<button class="perk" data-k="${k}">${h.n}<span>${h.d}</span></button>`).join('')}`, d => { const H = HEROES[d.k]; S.hero = d.k; for (const k in H.start) if (GEAR[k]) S.gear[k] = Math.max(S.gear[k], H.start[k]); else give(k, H.start[k]); S.hp = maxHp(); S.mp = maxMp(); f(); }); },
-  death(f) { ui.modal(`<h2>Тьма взяла верх</h2><p>День ${S.day}. Часть ресурсов потеряна, постройки и снаряжение целы.</p><button class="act go">Очнуться ${S.home ? 'в шалаше' : 'на пляже'}</button>`, f); },
-  victory() { ui.modal(`<h2>Маяк горит</h2><p>Страж повержен, корабли снова видят остров. Дней: ${S.day}. Побеждено врагов: ${S.stats.kills}.</p><p>На горизонте дымит Пепельный остров.</p><button class="act go">Продолжить</button>`); },
-  settings() { const q = [['auto', 'Авто'], ['low', 'Быстро'], ['high', 'Красиво']]; ui.modal(`<h2>Настройки</h2><div class="row lab"><span>Звук</span><button class="act ${opt.sound ? 'on' : ''}" data-s="1">${opt.sound ? 'Включён' : 'Выключен'}</button></div><p>Графика</p><div class="row">${q.map(([k, n]) => `<button class="act ${opt.quality === k ? 'on' : ''}" data-q="${k}">${n}</button>`).join('')}</div><button class="act go" data-x="1">Закрыть</button>`, d => { if (d.x) return; if (d.s) { opt.sound = !opt.sound; setSound(opt.sound); } if (d.q) { opt.quality = d.q; G.applyQuality(); } saveOpt(); ui.settings(); return false; }); },
-  confirmNew(f) { ui.modal('<h2>Начать заново?</h2><p>Текущий остров и весь прогресс будут стёрты.</p><div class="row"><button class="act">Отмена</button><button class="act go" data-k="1">Стереть и начать</button></div>', d => { if (d.k) f(); }); },
-  map() { if (!mapCv) { ui.toast('Здесь карты нет'); return; } ui.modal('<canvas id="big" width="720" height="720"></canvas><p>Золотой: сундук. Белый: база. Жёлтая метка: задание.</p><button class="act go">Закрыть</button>'); const c = $('#big'), x = c.getContext('2d'), s = Z.map.size; x.drawImage(mapCv, 0, 0, 720, 720); marks(x, (a, b) => [(a + s / 2) / s * 720, (b + s / 2) / s * 720], 1.7); },
+  // Вложить материалы во что-то: маяк, лодку, мельницу
+  spend(t, text, c, f, icon) { const ok = have(c); ui.modal(`${icon ? `<img class="top" src="${icons[icon] || ''}" alt="">` : ''}<h2>${t}</h2><p>${text}</p><div class="sum">${cost(c)}</div><div class="row"><button class="act">${ok ? 'Позже' : 'Понятно'}</button><button class="act go" data-k="1" ${ok ? '' : 'disabled'}>${ok ? 'Вложить' : 'Не хватает'}</button></div>`, d => { if (d.k) { pay(c); f(); ui.refresh(); } }); },
+  lighthouse() { const s = STAGES[S.stage]; ui.spend(s.n, `Этап ${S.stage + 1} из 3.${S.stage === 2 ? ' Свет разбудит Стража: подлечись и возьми бинты.' : ''}`, s.cost, G.advance, 't_main'); },
+  dialog, shop, face, heroes, titleFrame,
+  death(f) { ui.modal(`<div class="sunb"><img src="${icons.essence || ''}" alt=""></div><h2>Тьма взяла верх</h2><p>Часть ресурсов рассыпалась по дороге. Постройки, оружие и находки целы.</p><div class="nums tri">${facts([['День', S.day], ['Уровень', S.lvl], ['Врагов', S.stats.kills]])}</div><button class="act go">Очнуться ${S.home ? 'в шалаше' : 'на пляже'}</button>`, f, 'dark end'); },
+  victory(t = 'Маяк горит', text = 'Страж повержен, и корабли снова видят остров. А на горизонте дымит Пепельный.') { sfx.quest(); ui.modal(`<div class="sunb"><img src="${heroShot('full')}" alt=""></div><h2>${t}</h2><p>${text}</p><div class="nums tri">${facts([['Дней', S.day], ['Врагов', S.stats.kills], ['Сундуков', Object.keys(S.chests).length], ['Поручений', Object.values(S.side).filter(q => q.done).length], ['Срублено', S.stats.felled || 0], ['Уровень', S.lvl]])}</div><button class="act go">Продолжить</button>`, null, 'end'); },
+  settings() {
+    const q = [['auto', 'Авто'], ['low', 'Быстро'], ['high', 'Красиво']], sl = (k, n, a, b) => `<label><span>${n}</span><input type="range" min="${a}" max="${b}" step="5" value="${Math.round(opt[k] * 100)}" data-r="${k}" style="--v:${(opt[k] * 100 - a) / (b - a) * 100}%"><output>${Math.round(opt[k] * 100)}</output></label>`, tg = (k, n) => `<div class="lab"><span>${n}</span><button class="tog ${opt[k] ? 'on' : ''}" data-t="${k}" role="switch" aria-checked="${!!opt[k]}" aria-label="${n}"></button></div>`;
+    const p = ui.modal(`<h2>Настройки</h2><div class="set">${sl('sfx', 'Звуки', 0, 100)}${sl('music', 'Музыка', 0, 100)}${sl('sens', 'Камера', 40, 200)}<div class="row">${q.map(([k, n]) => `<button class="act ${opt.quality === k ? 'on' : ''}" data-q="${k}">${n}</button>`).join('')}</div>${tg('sound', 'Звук')}${tg('left', 'Кнопки слева')}${tg('buzz', 'Вибрация')}</div><button class="act go" data-x="1">Готово</button>`, (d, b) => { if (d.x) return; if (d.t) { opt[d.t] = !opt[d.t]; b.classList.toggle('on', opt[d.t]); b.setAttribute('aria-checked', opt[d.t]); if (d.t === 'sound') setSound(opt.sound); if (d.t === 'buzz' && opt.buzz) try { navigator.vibrate?.(30); } catch { /* вибрации нет */ } } if (d.q) { opt.quality = d.q; G.applyQuality(); for (const e of p.querySelectorAll('[data-q]')) e.classList.toggle('on', e === b); } ui.apply(); saveOpt(); return false; });
+    p.oninput = e => { const r = e.target, k = r.dataset.r; if (!k) return; opt[k] = r.value / 100; r.style.setProperty('--v', (r.value - r.min) / (r.max - r.min) * 100 + '%'); r.nextElementSibling.textContent = r.value; ui.apply(); }; p.onchange = e => { if (e.target.dataset.r === 'sfx') sfx.loot(); saveOpt(); };
+  },
+  confirmNew(f) { ui.modal('<h2>Начать заново?</h2><p>Остров, постройки и весь прогресс исчезнут. Вернуть их будет нельзя.</p><div class="row"><button class="act">Отмена</button><button class="act go" data-k="1">Стереть и начать</button></div>', d => { if (d.k) f(); }); },
+  map() { if (!Z.map) { ui.toast('Карты этого места ни у кого нет'); return; } ui.open('map'); },
+  mini,
+
+  // ---------- каждый кадр
   frame() {
-    const p = G.player, mh = maxHp(); scale(E.hp, S.hp / mh); set(E.hpt, `${Math.ceil(S.hp)} / ${mh}`); scale(E.mp, S.mp / maxMp()); scale(E.food, S.food / 100); scale(E.st, S.st / 100); set(E.lvl, S.lvl); scale(E.xp, S.xp / xpNeed()); set(E.day, `День ${S.day}${S.tod > .6 ? ', ночь' : ''}`); E.vig.classList.toggle('low', G.low && S.hp < mh * .25 && !p.dead); document.body.classList.toggle('magic', S.gear.staff > 0);
-    const q = QUESTS[S.quest]; if (q) { const v = Math.min(q.v(), q.n); set(E.qb, q.n > 1 && S.quest === 0 ? `${q.t}: ${v}/${q.n}` : q.t); set(E.qs, q.h); scale(E.qi, v / q.n); } else { set(E.qb, 'Острова спасены'); set(E.qs, 'Строй и исследуй дальше'); scale(E.qi, 1); }
-    const b = boss(); document.body.classList.toggle('fight', !!b); E.boss.classList.toggle('on', !!b); if (b) { scale(E.bi, b.hp / b.max); set(E.bn, b.D.n); }
-    const it = !p.dead && p.interact(); ui.useF = it && it.f; E.use.classList.toggle('on', !!it); if (it) set(E.use, it.t);
-    const t = p.target(), nk = t?.node && KIND[t.node.kind], k = nk ? nk.tool ? wIcon(nk.tool) : nk.give : wIcon(S.weapon), key = k + S.weapon + S.spell; if (cur !== key) { cur = key; E.hit.src = icons[k] || ''; const f = foods().find(q => S.inv[q]) || 'berry'; E.eati.src = icons[f]; E.eat.textContent = foods().reduce((n, q) => n + (S.inv[q] || 0), 0); const hk = S.inv.bandage || !S.inv.potion ? 'bandage' : 'potion'; E.heali.src = icons[hk]; E.heal.textContent = (S.inv.bandage || 0) + (S.inv.potion || 0); E.manas.textContent = S.inv.mpotion || 0; E.bag.classList.toggle('new', ui.canCraft()); const L = p.owned(); E.swap.hidden = L.length < 2; if (L.length > 1) E.swapi.src = icons[wIcon(L[(L.indexOf(S.weapon) + 1) % L.length])]; E.spell.hidden = S.weapon !== 'staff'; E.spell.style.setProperty('--c', SPELLS[S.spell].c); E.arrows.hidden = S.weapon !== 'bow'; }
-    if (!E.arrows.hidden) set(E.arrows, String(S.inv.arrow || 0)); const sk = p.skillInfo(); scale(E.skilli, 1); E.skill.style.setProperty('--k', (sk.left / sk.cd).toFixed(2)); set(E.skillt, sk.left > 0 ? String(Math.ceil(sk.left)) : sk.n);
+    const p = G.player, mh = maxHp(), t = U.uTime.value, dt = clamp(t - lt, 0, .1), hp = S.hp / mh, night = S.tod > .6; lt = t; if (fish.on) fish.frame(dt);
+    if (hp < lastHp - .002) hurtAt = t; lastHp = hp; ghost = hp >= ghost ? hp : t - hurtAt > .4 ? Math.max(hp, ghost - dt * .6) : ghost; scale(E.hp, hp); scale(E.hpu, ghost); set(E.hpt, `${Math.ceil(S.hp)} / ${mh}`); tog(E.hpb, 'lo', hp < .3); scale(E.mp, S.mp / maxMp()); scale(E.food, S.food / 100); tog(E.fob, 'lo', S.food < 20); scale(E.st, S.st / 100);
+    const xp = (S.xp / xpNeed()).toFixed(2); if (E.me._xp !== xp) E.me.style.setProperty('--xp', E.me._xp = xp); set(E.lvl, S.lvl); set(E.day, `День ${S.day}`); if (E.day._n !== night) { E.day._n = night; E.dayi.setAttribute('href', night ? '#i-moon' : '#i-sun'); } tog(E.vig, 'low', G.low && hp < .25 && !p.dead); cls('magic', S.gear.staff > 0);
+    if (hudHero !== S.hero + S.gear.armor) { const u = heroShot('head'); if (u) { src(E.mei, u); hudHero = S.hero + S.gear.armor; } }
+    // задание
+    const q = track(), key = q.k + q.v; if (qk !== key) { const fresh = qk && !qk.startsWith(q.k); qk = key; qT = t; set(E.qb, q.t); set(E.qs, q.h); E.ql.hidden = !(q.n > 1); scale(E.qi, q.v / q.n); tog(E.q, 'ready', q.ready); if (fresh) restart(E.q, 'pop'); } tog(E.q, 'min', t - qT > 9); tog(E.q, 'flat', !q.at); if (q.at) compass(E, q.at);
+    // босс или событие
+    const b = boss(), ev = b ? null : ui.ev, on = b || ev; cls('fight', on); tog(E.boss, 'on', on); tog(E.boss, 'ev', ev);
+    if (on) { const v = b ? clamp(b.hp / b.max) : ev.v; if (bossK !== on) { bossK = on; bGhost = v; set(E.bn, b ? b.D.n : ev.n); for (const s of E.boss.querySelectorAll('s')) s.remove(); for (const f of b?.D.phases || []) { const s = document.createElement('s'); s.style.left = f * 100 + '%'; E.bi.parentNode.append(s); } } bGhost = v >= bGhost ? v : Math.max(v, bGhost - dt * .25); scale(E.bi, v); scale(E.bu, ev ? v : bGhost); if (ev) set(E.bs, ev.s); }
+    // большая кнопка действия
+    const it = !p.dead && !fish.on && p.interact(); ui.useF = fish.on ? fish.tap : it && it.f; tog(E.use, 'on', it); if (it) set(E.uset, it.t);
+    // правая рука
+    const g = p.target(), nk = g?.node && KIND[g.node.kind], k = nk ? nk.tool ? wIcon(nk.tool) : nk.give : S.weapon === 'sword' && !S.gear.sword ? 'fist' : wIcon(S.weapon), id = k + S.weapon + S.spell; if (cur !== id) { cur = id; pads(p, k); }
+    if (S.weapon === 'bow') set(E.arrows, String(S.inv.arrow || 0)); const sk = p.skillInfo(), left = (sk.left / sk.cd).toFixed(2); if (E.skill._k !== left) E.skill.style.setProperty('--k', E.skill._k = left); set(E.skillt, sk.left > 0 ? String(Math.ceil(sk.left)) : ''); const rd = sk.k + (sk.left > 0); if (ready !== rd) { if (ready === sk.k + 'true') restart(E.skill, 'rdy'); ready = rd; }
+    hints(dt);
   },
-  mini() { const c = $('#mini'), x = c.getContext('2d'), p = G.player; x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = Z.outdoor ? '#1480a0' : '#10131f'; x.fillRect(0, 0, 132, 132); x.translate(66, 66); x.rotate(G.cam.yaw); const K = Z.outdoor ? 1.15 : 2.4; if (mapCv) { const s = Z.map.size, T = mapCv.width / s, w = 132 / K * 1.5; x.drawImage(mapCv, (p.x + s / 2 - w / 2) * T, (p.z + s / 2 - w / 2) * T, w * T, w * T, -w / 2 * K, -w / 2 * K, w * K, w * K); } marks(x, (a, b) => { let dx = (a - p.x) * K, dz = (b - p.z) * K; const l = Math.hypot(dx, dz), m = 56; if (l > m) { dx *= m / l; dz *= m / l; } return [dx, dz]; }, 1, true); },
 };
-function marks(x, f, s, mini) {
-  const dot = (a, b, r, c) => { const [u, v] = f(a, b); x.beginPath(); x.arc(u, v, r * s, 0, 7); x.fillStyle = c; x.fill(); x.lineWidth = 2 * s; x.strokeStyle = '#0b1d2d'; x.stroke(); };
-  const p = G.player, nr = (a, b) => !mini || Math.hypot(a - p.x, b - p.z) < 50; for (const c of Z.chests) if (!S.chests[c.id] && nr(c.x, c.z)) dot(c.x, c.z, 5, '#ffc93e'); if (S.home && (S.home[2] || 'isle') === Z.id) dot(S.home[0], S.home[1], 5, '#fff'); else { const b = builds.find(b => b.d.k === 'fire'); if (b) dot(b.d.x, b.d.z, 5, '#fff'); }
-  if (mini) for (const m of mobs) if (m.hp > 0 && nr(m.x, m.z) && m.D.dmg && !m.D.calm) dot(m.x, m.z, 3, '#ff4a3a'); if (Z.places?.light) dot(...Z.places.light, 6, '#f0503c'); const g = goal(); if (g) { const [u, v] = f(...g); x.save(); x.translate(u, v); x.rotate(Math.PI / 4 - (mini ? G.cam.yaw : 0)); x.fillStyle = '#ffd23e'; x.strokeStyle = '#0b1d2d'; x.lineWidth = 2 * s; x.fillRect(-5 * s, -5 * s, 10 * s, 10 * s); x.strokeRect(-5 * s, -5 * s, 10 * s, 10 * s); x.restore(); }
-  const [u, v] = f(p.x, p.z); x.save(); x.translate(u, v); x.rotate(Math.PI - p.rot); x.scale(s, s); x.beginPath(); x.moveTo(0, -9); x.lineTo(6.5, 7); x.lineTo(0, 3); x.lineTo(-6.5, 7); x.closePath(); x.fillStyle = '#fff'; x.fill(); x.lineWidth = 2; x.strokeStyle = '#0b1d2d'; x.stroke(); x.restore();
+const facts = L => L.map(([n, v]) => `<div class="card"><b>${v}</b>${n}</div>`).join('');
+function nextDone() { const e = $('#done'), q = doneQ[0]; if (!q) return; e.innerHTML = `${icons[q[2]] ? img(q[2]) : ''}<div><b></b><span></span></div>`; $('b', e).textContent = q[0]; $('span', e).textContent = q[1]; e.classList.add('on'); clearTimeout(doneT); doneT = setTimeout(() => { e.classList.remove('on'); doneT = setTimeout(() => { doneQ.shift(); nextDone(); }, 320); }, 2300); }
+// Значки и счётчики кнопок: только когда что-то сменилось
+function pads(p, k) {
+  const cnt = (b, n) => { set($('span', b), String(n)); tog(b, 'zero', !n); }, I = S.inv, f = foods.find(q => I[q]) || 'berry', hk = I.bandage || !I.potion ? 'bandage' : 'potion', L = p.owned();
+  src(E.hit, icons[k] || icons.k_sword); src($('img', E.eat), icons[f]); cnt(E.eat, foods.reduce((n, q) => n + (I[q] || 0), 0)); src($('img', E.heal), icons[hk]); cnt(E.heal, (I.bandage || 0) + (I.potion || 0)); cnt(E.mana, I.mpotion || 0); tog(E.bag, 'new', craftable().some(r => r.gear)); E.swap.hidden = L.length < 2; if (L.length > 1) src($('img', E.swap), icons[wIcon(L[(L.indexOf(S.weapon) + 1) % L.length])]);
+  E.spell.hidden = S.weapon !== 'staff' || Object.keys(S.spells).length < 2; E.spell.style.setProperty('--c', SPELLS[S.spell].c); src($('img', E.spell), icons['s_' + S.spell]); E.arrows.hidden = S.weapon !== 'bow'; src(E.skilli, icons[SKI[S.weapon] || 's_' + S.spell]);
 }
+export { rewards, svg, plural, SKILLS, heroKey };
