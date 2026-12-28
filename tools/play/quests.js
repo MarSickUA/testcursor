@@ -1,0 +1,38 @@
+// Главная цепочка заданий от пляжа до дракона. Бот переносится к цели, жмёт кнопку действия, говорит, крафтит и дерётся (урон по нему выключен).
+// FROM=12: начать с этого задания. Печатает, какое задание не закрылось
+module.exports = async ({ p, sim, travel }) => {
+  await require('./lib.js')(p); const ev = (f, a) => p.evaluate(f, a), from = +process.env.FROM || 0; let bad = 0, t0 = Date.now();
+  await ev(() => {
+    const q = s => document.querySelector(s), P = () => G.player; Object.assign(BOT, {
+      mats() { for (const k of ['wood', 'stone', 'fiber', 'hide', 'ore', 'ingot', 'crystal', 'essence', 'bone', 'obsidian', 'ember']) D.S.inv[k] = Math.max(D.S.inv[k] || 0, 60); },
+      craft(g, l) { BOT.mats(); G.ui.craft(D.RECIPES.find(r => r.gear === g && r.lvl === l)); return D.S.gear[g] === l; },
+      build(k, x, z) { BOT.mats(); const p = P(); for (let a = 0; a < 90; a++) { p.place(x + (a % 9) * .9, z + (a / 9 | 0) * .9); p.rot = a; B.startPlace(k); BOT.run(.04); if (B.placing?.ok) { B.confirmPlace(); B.stopPlace(); G.ui.placeMode?.(false); return true; } B.stopPlace(); } G.ui.placeMode?.(false); return false; },
+      at(k, d = 2.2) { const o = zone().places[k]; P().place(o[0], o[1] + d); BOT.run(.15); return o; },
+      walk(x, z, T) { const p = P(), mv = G.move, o = { l: 1, a: 0 }; G.move = new Proxy(o, { set: () => true }); BOT.run(T, () => { o.a = Math.atan2(x - p.x, z - p.z); o.l = Math.hypot(x - p.x, z - p.z) > .3 ? 1 : 0; }); G.move = mv; },
+      press(k, d) { BOT.at(k, d); const t = BOT.use(); BOT.mats(); const b = q('#modal [data-k]:not([disabled])'); if (b && !q('#modal').hidden) b.click(); return t; },
+      // Бой до победы: меч вблизи, лук по летающему
+      boss(T = 150) { const p = P(), S = D.S; let t = 0, m = null; G.god = true; const mv = G.move; G.move = new Proxy({ l: 0, a: 0 }, { set(o, k, v) { if (k === 'bl') o.l = v; if (k === 'ba') o.a = v; return true; } });
+        while (t < T) { BOT.modal(); m = mobs.find(m => m.D.boss && m.hp > 0); if (!m && t > 6) break; S.st = Math.max(S.st, 50); S.inv.arrow = 50; if (m) { const d = Math.hypot(m.x - p.x, m.z - p.z), a = Math.atan2(m.x - p.x, m.z - p.z), up = (m.alt || 0) > 1.4, w = up ? 'bow' : 'sword'; if (S.weapon !== w) { S.weapon = w; p.equip(); } G.move.bl = d > (up ? 9 : 1.6 + m.D.r) ? 1 : 0; G.move.ba = a; if (up || d < 3 + m.D.r) p.attack(); if (Math.random() < .02) p.skill(); } G.step(1 / 30); t += 1 / 30; }
+        G.move = mv; G.god = false; return m ? `ЖИВ ${m.k} ${Math.round(m.hp)}/${m.max} ${m.st}` : `победа за ${t.toFixed(0)}с`; },
+    });
+  });
+  const wait = async f => { for (let i = 0; i < 40; i++) { if (await ev(f)) return true; await sim(.1); await p.waitForTimeout(150); } return false; };
+  const go = async (k, z) => { const t = await ev(k => { BOT.at(k); return BOT.use(); }, k); const ok = await wait(`zone().id==='${z}'&&!G.busy`); return `${t} → ${ok ? z : 'НЕ ПЕРЕШЁЛ'}`; };
+  // Идти за стрелкой задания, пока не появится босс
+  const seekBoss = async () => { const L = []; for (let i = 0; i < 14; i++) { const r = await ev(() => { G.god = true; const q = D.QUESTS[D.S.quest], o = zone().places[q.at] || [G.player.x, G.player.z]; G.player.place(o[0], o[1] + 1.2); BOT.run(.7); if (mobs.some(m => m.D.boss)) return 'босс'; const it = G.player.interact(); if (it && !/аверх|ернуться/.test(it.t)) { it.f(); BOT.run(1.2); BOT.say(); return it.t; } for (const m of [...mobs]) if (Math.hypot(m.x - G.player.x, m.z - G.player.z) < 14) m.hp = Math.min(m.hp, 1); BOT.run(2.2, () => G.player.attack()); const K = zone().key; if (K) { G.player.place(K.x, K.z + 2.4, Math.PI); BOT.walk(K.x, K.z, 2.5); return 'ключ ' + !zone().key; } return `${o.map(v => v.toFixed(0))}`; }); if (L.at(-1) !== r) L.push(r); if (r === 'босс') break; await p.waitForTimeout(250); } return L.join(', '); };
+  const STEP = [
+    () => ev(() => BOT.seek('wood', 6, 20)), () => ev(() => BOT.craft('axe', 1)), () => ev(() => BOT.craft('sword', 1)),
+    () => ev(() => { const o = zone().places.camp; for (let i = 0; i < 40; i++) { G.player.place(o[0] + Math.cos(i * .9) * (1 + i * .25), o[1] + Math.sin(i * .9) * (1 + i * .25)); BOT.run(.05); const it = G.player.interact(); if (/Бран/.test(it?.t || '')) { it.f(); return it.t + ': реплик ' + BOT.say().length; } } return 'капитан не найден'; }),
+    () => ev(() => BOT.build('fire', 18, 58)), () => ev(() => BOT.craft('bow', 1)), () => ev(() => { D.S.tod = .93; G.god = true; BOT.run(40, () => { }); G.god = false; return `день ${D.S.day}, время ${D.S.tod.toFixed(2)}`; }), () => ev(() => BOT.craft('pick', 1)),
+    () => ev(() => { BOT.at('light', 6); BOT.run(.5); return D.S.seenLight; }), () => ev(() => BOT.build('furnace', 18, 50)), () => ev(() => BOT.press('light', 5.5)), () => go('crypt', 'crypt'),
+    async () => `${await seekBoss()}; ${await ev(() => BOT.boss())}`, async () => { await sim(4); await travel('isle', 'crypt'); return ev(() => { const a = BOT.build('bench', 18, 46); const b = D.S.builds.find(b => b.k === 'bench'), f = D.S.builds.find(b => b.k === 'furnace'); G.player.place((b.x + f.x) / 2, (b.z + f.z) / 2); BOT.run(.1); return a + ' ' + BOT.craft('pick', 2); }); },
+    () => go('cave', 'cave'), async () => `${await seekBoss()}; ${await ev(() => BOT.boss())}`, async () => { await sim(4); await travel('isle', 'cave'); return ev(() => BOT.press('light', 5.5)); }, () => ev(() => BOT.press('light', 5.5)),
+    async () => { await wait(`mobs.some(m=>m.D.boss)`); return ev(() => BOT.boss()); }, async () => { await sim(6); await p.waitForTimeout(400); await ev(() => BOT.say()); return ev(() => BOT.press('boat', 0)); }, () => go('boat', 'ash'),
+    async () => { await travel('isle', 'boat'); const r = await ev(() => { const b = D.S.builds.find(b => b.k === 'bench'), f = D.S.builds.find(b => b.k === 'furnace'); G.player.place((b.x + f.x) / 2, (b.z + f.z) / 2); BOT.run(.1); return [2, 3, 4].map(l => BOT.craft('sword', l)).join(); }); await travel('ash', 'boat'); return r; }, async () => `${await seekBoss()}; ${await ev(() => BOT.boss(200))}`,
+  ];
+  await ev(n => { D.S.pos = [6, 84]; D.S.tod = .3; G.noSpawn = true; enter(); }); await sim(.1); await p.waitForFunction('!G.title'); await sim(.5);
+  if (from) await ev(n => { const S = D.S; S.quest = n; Object.assign(S.gear, { axe: 1, pick: 1, sword: n > 13 ? 3 : 2, bow: 2, shield: 1, armor: 1 }); S.flags.camp = 1; S.stats.wood = 9; S.stats.nights = 1; S.stats.built.fire = 1; S.seenLight = true; BOT.build('furnace', 18, 50); if (n > 10) S.stage = 1; if (n > 11) S.flags.crypt = 1; if (n > 12) S.flags.necro = 1; if (n > 13) { BOT.build('bench', 18, 46); S.gear.pick = 2; } if (n > 14) S.flags.cave = 1; if (n > 15) S.flags.queen = 1; if (n > 16) S.stage = 2; if (n > 17) S.stage = 3; if (n > 18) S.won = true; if (n > 19) S.flags.boat = 1; if (n > 20) S.flags.ash = 1; if (n > 21) S.gear.sword = 4; G.player.equip(); }, from);
+  const to = Math.min(+process.env.TO || 99, STEP.length); if (from === 12) await travel('crypt'); if (from === 15) await travel('cave'); if (from === 22) await travel('ash', 'boat');
+  for (let i = from; i < to; i++) { let r; try { r = await STEP[i](); } catch (e) { r = 'СБОЙ ' + String(e).slice(0, 300); } await sim(1.4); const q = await ev(i => { const Q = D.QUESTS[i]; return { t: Q.t, v: Q.v(), n: Q.n, now: D.S.quest }; }, i); const ok = q.v >= q.n && q.now > i; if (!ok) bad++; console.log(`${ok ? 'да ' : 'НЕТ'} ${i} ${q.t}: ${r} (${q.v}/${q.n})`); if (!ok) await ev(i => { D.S.quest = i + 1; }, i); }
+  console.log(bad ? `не закрылось: ${bad}` : 'цепочка пройдена', `за ${((Date.now() - t0) / 1000).toFixed(0)}с; день ${await ev(() => D.S.day)}, уровень ${await ev(() => D.S.lvl)}`);
+};

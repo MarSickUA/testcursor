@@ -5,7 +5,7 @@ import { KIND, kindGeo, kindMat } from './nodes.js';
 import { petInteract } from './pet.js';
 import { S, GEAR, FOOD, foodPick, WEAPONS, SPELLS, SKILLS, perk, bonus, maxHp, maxMp, pay, trophy, bless } from './data.js';
 import { Rig } from './rig.js';
-import { prop, propMat } from './assets.js';
+import { prop, propMat, loadTexture } from './assets.js';
 import { collide, nearBuild } from './builds.js';
 import { mobs, hitMob, mid } from './mobs.js';
 import { shoot, power, critRoll, CAST, BIG, arrowRain, area, afflict, nearest } from './combat.js';
@@ -20,6 +20,7 @@ const FIST = [{ c: 'Melee_Unarmed_Attack_Punch_A', from: .2, i: .45, hit: .15, e
 const BACK = { sword: [[.1, .12, -.3], [0, 0, 2.55]], bow: [[-.02, .16, -.33], [0, 0, -.75]], staff: [[.05, .1, -.34], [0, 0, 2.4]], shield: [[0, .1, -.36], [0, Math.PI, 0]] };
 // Как лежит в руке: у луков из разных наборов разные оси. Посох живёт в своей группе: на ходу стоит, при колдовстве смотрит на цель
 const GRIP = { 'bow-with-string': [0, Math.PI, 0] }, BOWROT = [0, -Math.PI / 2, 0], STAFF = 1.28, _a = new THREE.Vector3(), _b = new THREE.Vector3();
+export const heroTex = () => `assets/${palette()}.png`; // раскраска зависит от доспеха
 const palette = () => `hero/${S.hero}${['', '-a', '-b', '-c'][S.gear.armor] || ''}`;
 
 export class Player {
@@ -29,7 +30,7 @@ export class Player {
   place(x, z, rot) { this.x = x; this.z = z; this.y = heightAt(x, z); this.v = this.kx = this.kz = 0; if (rot !== undefined) this.rot = rot; }
   // Что в руках. tool: топор или кирка на время добычи. Остальное оружие висит за спиной
   equip(tool) {
-    if (this.look !== palette()) return this.setHero(S.hero); const g = S.gear, w = tool ? tool : S.weapon, id = [w, g[w], g.shield, g.sword, g.bow, g.staff, S.hero].join(); if (this.held === id) return; this.held = id; const R = this.rig, L = GEAR[w]?.[g[w]]?.m;
+    if (this.look !== palette()) { const p = this.look = palette(); loadTexture(`assets/${p}.png`).then(() => { if (palette() === p) this.setHero(S.hero); }); } const g = S.gear, w = tool ? tool : S.weapon, id = [w, g[w], g.shield, g.sword, g.bow, g.staff, S.hero].join(); if (this.held === id) return; this.held = id; const R = this.rig, L = GEAR[w]?.[g[w]]?.m;
     let r = w === 'bow' ? null : L || null; if (w === 'staff' && L) { r = new THREE.Group(); const s = new THREE.Mesh(prop(L), propMat()); s.position.y = .14; r.add(s); } this.staff = w === 'staff' ? r : null; R.hold('r', r, this.staff ? { rot: [0, 0, STAFF] } : {}); R.hold('l', w === 'bow' && L ? L : !tool && w === 'sword' && g.shield ? GEAR.shield[g.shield].m : null, w === 'bow' && L ? { rot: GRIP[L] || BOWROT } : {});
     for (const o of this.back || []) o.removeFromParent(); this.back = []; const chest = R.bones.chest; for (const k of ['sword', 'bow', 'staff', 'shield']) { const m = GEAR[k][g[k]]?.m; if (!m || k === w || k === 'shield' && w === 'sword' && !tool || k === 'staff' && g.bow && w !== 'bow') continue; const o = R.attachTo(chest, m, ...BACK[k]); this.back.push(o); }
   }
